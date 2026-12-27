@@ -206,3 +206,53 @@ export async function loadIndex(
   void pruneShards(new Set(manifest.shards.map((x) => `shard:${x.sha}`)));
   return manifest;
 }
+
+export interface MelodyInfo {
+  file: string;
+  bytes: number;
+  rawBytes: number;
+  tracks: number;
+  hummable: number;
+}
+
+/**
+ * Fetches the melody index for humming search (only when first needed),
+ * from IndexedDB when cached.
+ */
+export async function loadMelodyIndex(base: string, onProgress: (loaded: number, total: number) => void): Promise<{ info: MelodyInfo; bytes: Uint8Array; fromCache: boolean }> {
+  let info: MelodyInfo;
+  try {
+    const res = await fetch(`${base}/data/melody.json`, { cache: "no-cache" });
+    if (!res.ok) throw new Error(`melody.json ${res.status}`);
+    info = (await res.json()) as MelodyInfo;
+    void idbPut("melody-info", info);
+  } catch (e) {
+    const cached = await idbGet<MelodyInfo>("melody-info");
+    if (!cached) throw e;
+    info = cached;
+  }
+  const key = `melody:${info.file}`;
+  const cached = await idbGet<Uint8Array>(key);
+  if (cached) {
+    onProgress(info.bytes, info.bytes);
+    return { info, bytes: cached, fromCache: true };
+  }
+  let loaded = 0;
+  const gz = await download(`${base}/data/${info.file}`, (n) => {
+    loaded += n;
+    onProgress(loaded, info.bytes);
+  });
+  const bytes = await gunzip(gz);
+  void idbPut(key, bytes);
+  try {
+    const db = await openDb();
+    const store = db.transaction(STORE, "readwrite").objectStore(STORE);
+    const req = store.getAllKeys();
+    req.onsuccess = () => {
+      for (const k of req.result) if (typeof k === "string" && k.startsWith("melody:") && k !== key) store.delete(k);
+    };
+  } catch {
+    // Nothing to prune.
+  }
+  return { info, bytes, fromCache: false };
+}

@@ -8,13 +8,14 @@
   import Toast from "$lib/components/Toast.svelte";
   import History from "$lib/components/History.svelte";
   import Fingerprint from "$lib/components/Fingerprint.svelte";
-  import { Engine, type Analysis, type Candidate } from "$lib/engine.ts";
+  import PitchLine from "$lib/components/PitchLine.svelte";
+  import { Engine, type Analysis, type Candidate, type HumAnalysis } from "$lib/engine.ts";
   import { MicCapture } from "$lib/capture.ts";
   import { addNoise, pinkNoise } from "$lib/core/synth.ts";
   import { loadHistory, saveHistory, type HistoryItem } from "$lib/history.ts";
   import type { TrackInfo } from "$lib/store.ts";
 
-  type Screen = "idle" | "listening" | "searching" | "found" | "possible" | "sample";
+  type Screen = "idle" | "listening" | "searching" | "found" | "possible" | "sample" | "humming" | "hummed";
   interface Sample { file: string; track: number; start: number; title: string; artist: string; licence: string }
   interface Found {
     track: TrackInfo;
@@ -37,6 +38,8 @@
 
   const LISTEN_WINDOW = 12;
   const LISTEN_LIMIT = 20;
+  const HUM_MIN = 4;
+  const HUM_LIMIT = 15;
   const engine = new Engine();
 
   let screen = $state<Screen>("idle");
@@ -58,6 +61,11 @@
   let sampleIdx = $state(0);
   let snr = $state(5);
   let error = $state("");
+  let humTrack = $state<Float32Array | null>(null);
+  let humFrameRate = $state(43);
+  let humResult = $state<HumAnalysis | null>(null);
+  let humMatchView = $state(false);
+  let humTimer = 0;
 
   let mic: MicCapture | null = null;
   let timer = 0;
@@ -158,6 +166,7 @@
 
   async function stopMic() {
     clearTimeout(timer);
+    clearTimeout(humTimer);
     cancelAnimationFrame(raf);
     const m = mic;
     mic = null;
@@ -235,6 +244,124 @@
     }
   }
 
+  // ---- humming --------------------------------------------------------------------
+
+  function ensureMelody(): Promise<void> {
+    return engine
+      .loadMelody(base, (loaded, total, fromCache) => {
+        if (loaded < total) toast = { text: `Getting melodies ${mb(loaded)} of ${mb(total)}`, progress: loaded / total, visible: true };
+        else {
+          flash(fromCache ? "Melodies ready" : "Melodies ready, saved for next time", 1800);
+        }
+      })
+      .catch((e: Error) => {
+        error = `humm couldn't load the melodies: ${e.message}`;
+        throw e;
+      });
+  }
+
+  async function startHumming() {
+    error = "";
+    humResult = null;
+    void ensureMelody().catch(() => {});
+    try {
+      mic = await MicCapture.start(HUM_LIMIT + 2);
+    } catch (e) {
+      error = `humm couldn't open the microphone (${(e as Error).message}).`;
+      return;
+    }
+    screen = "humming";
+    humTrack = null;
+    startedAt = performance.now();
+    const clock = () => {
+      if (!mic) return;
+      elapsed = (performance.now() - startedAt) / 1000;
+      raf = requestAnimationFrame(clock);
+    };
+    clock();
+    const tick = () => {
+      if (!mic) return;
+      if (engine.songid && mic.seconds > 0.5) {
+        const m = engine.pitch(mic.snapshot(), mic.sampleRate);
+        humTrack = m.track;
+        humFrameRate = m.frameRate;
+      }
+      if (elapsed >= HUM_LIMIT) {
+        void finishHum();
+        return;
+      }
+      humTimer = window.setTimeout(tick, 400);
+    };
+    humTimer = window.setTimeout(tick, 600);
+  }
+
+  async function finishHum() {
+    if (!mic) return;
+    const raw = mic.snapshot();
+    const rate = mic.sampleRate;
+    await stopMic();
+    await searchHum(raw, rate);
+  }
+
+  async function searchHum(samples: Float32Array, rate: number) {
+    screen = "searching";
+    searchNote = "Matching the melody.";
+    searchProgress = 0.2;
+    try {
+      await engine.firstShard;
+      if (!engine.melodyReady) {
+        searchNote = "Getting the melodies first.";
+        await ensureMelody();
+      }
+    } catch {
+      screen = "idle";
+      return;
+    }
+    searchProgress = 0.9;
+    await new Promise((r) => requestAnimationFrame(r));
+    const a = engine.hum(samples, rate);
+    searchProgress = 1;
+    await new Promise((r) => setTimeout(r, 250));
+    humResult = a;
+    humMatchView = false;
+    if (a.confident && a.guesses[0]) {
+      const t = a.guesses[0].info;
+      history = [{ id: t.id, title: t.title, artist: t.artist, at: Date.now() }, ...history.filter((x) => x.id !== t.id)];
+      saveHistory(history);
+    }
+    screen = "hummed";
+  }
+
+  async function runHummedSample() {
+    const smp = samples[sampleIdx];
+    if (!smp) return;
+    error = "";
+    try {
+      await engine.firstShard;
+      if (!engine.melodyReady) {
+        screen = "searching";
+        searchNote = "Getting the melodies first.";
+        searchProgress = 0.2;
+        await ensureMelody();
+      }
+      let x = engine.hummedSample(smp.track);
+      if (!x.length) throw new Error("no melody stored for this song");
+      if (snr < 25) x = addNoise(x, pinkNoise(x.length, (Math.random() * 1e9) | 0), snr);
+      await searchHum(x, engine.songid!.sampleRate);
+    } catch (e) {
+      error = `Couldn't hum that sample (${(e as Error).message}).`;
+      screen = "sample";
+    }
+  }
+
+  const top = $derived(humResult?.guesses[0]);
+
+  function semitones(t: number): string {
+    const n = Math.round(Math.abs(t));
+    if (n === 0) return "in the song's key";
+    return `${n} semitone${n === 1 ? "" : "s"} ${t > 0 ? "above" : "below"} the song`;
+  }
+
   // ---- samples -------------------------------------------------------------------
 
   async function runSample() {
@@ -298,7 +425,64 @@
         <p class="sub">Play a song near your mic.</p>
         <Wave />
         <button class="cta" onclick={startListening}><Icon name="mic" size={18} /> Start listening</button>
-        <button class="link" onclick={() => (screen = "sample")}><Icon name="note" size={16} /> Try a sample</button>
+        <div class="alts">
+          <button class="link" onclick={startHumming}><Icon name="hum" size={16} /> Hum a tune <small>beta</small></button>
+          <button class="link" onclick={() => (screen = "sample")}><Icon name="note" size={16} /> Try a sample</button>
+        </div>
+      </section>
+    {:else if screen === "humming"}
+      <section class="screen">
+        <h1>Hum the tune…</h1>
+        <p class="sub">Hum or sing 10 to 15 seconds of the melody, in any key.</p>
+        <div class="pitch"><PitchLine track={humTrack} frameRate={humFrameRate} seconds={HUM_LIMIT} /></div>
+        <p class="timer"><i></i>{fmt(elapsed)} of {fmt(HUM_LIMIT)}</p>
+        <button class="cta" onclick={finishHum} disabled={elapsed < HUM_MIN}><Icon name="search" size={17} /> Find it</button>
+        <button class="link" onclick={cancel}><Icon name="x" size={15} /> Cancel</button>
+      </section>
+    {:else if screen === "hummed" && humResult}
+      <section class="screen found">
+        {#if humResult.confident && top}
+          <p class="kicker"><Icon name="hum" size={16} /> Sounds like</p>
+          <Artwork seed={top.info.id} size={200} />
+          <h2 class="title">{top.info.title || "Untitled"}</h2>
+          <p class="artist">{top.info.artist}</p>
+          <p class="meta">From {fmt(Math.max(0, top.start))} in the song · you hummed {semitones(top.transpose)} · found in {Math.round(humResult.ms)} ms</p>
+          <p class="meta">
+            {top.info.genre ? `${top.info.genre} · ` : ""}<a href={top.info.licenceUrl} target="_blank" rel="noopener">{top.info.licence}</a> · Free Music Archive
+          </p>
+          <button class="link" onclick={() => (humMatchView = !humMatchView)}>{humMatchView ? "Hide" : "See"} how it matched</button>
+          {#if humMatchView}
+            <div class="pitch">
+              <PitchLine contour={humResult.melody.contour} reference={engine.trackContour(top.track)} start={top.start} scale={top.scale} transpose={top.transpose} seconds={humResult.melody.contour.length / 10} />
+              <p class="legend"><i class="q"></i> your hum <i class="r"></i> the song's melody, moved to your key and tempo</p>
+            </div>
+          {/if}
+          {#if humResult.guesses.length > 1}
+            <p class="others">Other guesses</p>
+            <ul class="list small">
+              {#each humResult.guesses.slice(1, 4) as g}
+                <li><Artwork seed={g.info.id} size={44} /><div><strong>{g.info.title || "Untitled"}</strong><span>{g.info.artist}</span></div><em>from {fmt(Math.max(0, g.start))}</em></li>
+              {/each}
+            </ul>
+          {/if}
+        {:else if top}
+          <h1>Best guesses</h1>
+          <p class="sub">Not a clear match. Humming search is new, so the song may be one of these, or not in humm at all.</p>
+          <ul class="list">
+            {#each humResult.guesses as g, i}
+              <li>
+                <Artwork seed={g.info.id} size={60} />
+                <div><strong>{g.info.title || "Untitled"}</strong><span>{g.info.artist}</span></div>
+                <em class={{ top: i === 0 }}>from {fmt(Math.max(0, g.start))}</em>
+              </li>
+            {/each}
+          </ul>
+        {:else}
+          <h1>No tune heard</h1>
+          <p class="sub">humm couldn't hear a melody. Try humming louder, closer to the mic, for 10 seconds or more.</p>
+        {/if}
+        <button class="link" onclick={startHumming}><Icon name="again" size={15} /> Hum again</button>
+        <button class="link" onclick={() => (screen = "idle")}>Back to start</button>
       </section>
     {:else if screen === "listening"}
       <section class="screen">
@@ -379,14 +563,17 @@
           <output>{snr >= 25 ? "none" : `${snr} dB SNR`}</output>
         </label>
         <button class="cta" onclick={runSample} disabled={!engineReady || !samples.length}><Icon name="search" size={17} /> Find song</button>
-        <button class="link" onclick={startListening}><Icon name="mic" size={15} /> Use microphone</button>
+        <div class="alts">
+          <button class="link" onclick={runHummedSample} disabled={!engineReady || !samples.length}><Icon name="hum" size={15} /> Hum it instead</button>
+          <button class="link" onclick={startListening}><Icon name="mic" size={15} /> Use microphone</button>
+        </div>
       </section>
     {/if}
     {#if error}<p class="error" role="alert">{error}</p>{/if}
   </main>
 
   <footer>
-    humm recognises recordings, not humming yet. 4,000 Creative Commons songs from the Free Music Archive, fingerprinted in Zig and WebAssembly on your device.
+    humm names recordings and, in beta, hummed tunes. 4,000 Creative Commons songs from the Free Music Archive, fingerprinted in Zig and WebAssembly on your device.
     <a href="https://github.com/Addonay/song-id"><Icon name="github" size={13} /> Source and accuracy study</a>
   </footer>
 </div>
@@ -442,6 +629,17 @@
   .noise { margin-top: 26px; display: flex; align-items: center; gap: 14px; color: var(--muted); font-size: 14px; }
   .noise input { accent-color: var(--accent); width: 180px; }
   .noise output { min-width: 84px; color: var(--ink); font-variant-numeric: tabular-nums; text-align: left; }
+  .alts { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin-top: 4px; }
+  .link small { font-size: 11px; font-weight: 600; color: var(--accent); background: #eef1ff; padding: 2px 6px; border-radius: 999px; letter-spacing: 0.02em; }
+  .link:disabled { opacity: 0.5; }
+  .pitch { width: min(560px, 100%); margin: 6px 0 4px; }
+  .legend { display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--muted); font-size: 13px; margin: 8px 0 0; }
+  .legend i { display: inline-block; width: 16px; height: 4px; border-radius: 4px; }
+  .legend i.q { background: var(--accent); }
+  .legend i.r { background: #c9cede; height: 6px; margin-left: 10px; }
+  .others { color: var(--muted); font-size: 14px; font-weight: 600; margin: 26px 0 0; }
+  .list.small li { padding: 10px 0; }
+  .list.small strong { font-size: 16px; }
   .error { color: #b42318; text-align: center; margin-top: 20px; }
   footer { text-align: center; color: var(--muted); font-size: 13px; padding: 0 18px 26px; line-height: 1.6; }
   footer a { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); margin-left: 6px; vertical-align: baseline; }

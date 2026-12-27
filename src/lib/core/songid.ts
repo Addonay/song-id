@@ -376,6 +376,10 @@ export class SongId {
     return out;
   }
 
+  get melodyMinMidi(): number {
+    return this.x.hm_min_midi();
+  }
+
   /** Indices of query hashes that agree with the last match's alignment. */
   matchedHashes(): Uint32Array {
     return new Uint32Array(this.buffer(), this.x.sg_matched_ptr(), this.x.sg_matched_len()).slice();
@@ -391,4 +395,16 @@ export const DEFAULT_ACCEPT = { minScore: 14, minRatio: 2.5 };
 export function isConfident(r: MatchResult | null, rule = DEFAULT_ACCEPT): boolean {
   if (!r || r.track < 0) return false;
   return r.score >= rule.minScore && r.score >= rule.minRatio * Math.max(1, r.secondScore);
+}
+
+/**
+ * Decision rule for calling a hum a match: a low pitch error that is
+ * clearly below the runner-up's. From the humming study (HUMMING.md).
+ */
+export const DEFAULT_HUM_ACCEPT = { maxCost: 0.7, minMargin: 0.24 };
+
+export function isHumConfident(ranked: MelodyCandidate[], rule = DEFAULT_HUM_ACCEPT): boolean {
+  if (ranked.length === 0) return false;
+  const second = ranked.length > 1 ? ranked[1].cost : Infinity;
+  return ranked[0].cost <= rule.maxCost && second - ranked[0].cost >= rule.minMargin;
 }
