@@ -325,7 +325,7 @@
           <span>0:30</span>
         </div>
         <p class="meta">
-          {found.score} of {found.queryHashes} hashes line up (next best {found.second}) · found in {Math.round(found.ms)} ms
+          {found.score} hashes line up at one offset (next best song: {found.second}) · found in {Math.round(found.ms)} ms
         </p>
         <p class="meta">
           {found.track.genre ? `${found.track.genre} · ` : ""}<a href={found.track.licenceUrl} target="_blank" rel="noopener">{found.track.licence}</a> · Free Music Archive
@@ -439,6 +439,6 @@
   .noise output { min-width: 84px; color: var(--ink); font-variant-numeric: tabular-nums; text-align: left; }
   .error { color: #b42318; text-align: center; margin-top: 20px; }
   footer { text-align: center; color: var(--muted); font-size: 13px; padding: 0 18px 26px; line-height: 1.6; }
-  footer a { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); margin-left: 6px; }
+  footer a { display: inline-flex; align-items: center; gap: 5px; color: var(--ink); margin-left: 6px; vertical-align: baseline; }
   @media (max-width: 560px) { .sub { font-size: 16px; } .cta { padding: 15px 24px; } }
 </style>

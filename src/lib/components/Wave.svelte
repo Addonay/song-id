@@ -43,7 +43,7 @@
 </div>
 
 <style>
-  .wave { position: relative; display: flex; align-items: center; justify-content: center; gap: 3px; width: min(600px, 100%); margin: 0 auto; }
+  .wave { position: relative; display: flex; align-items: center; justify-content: center; gap: 3px; width: fit-content; max-width: 100%; margin: 0 auto; }
   span { display: block; width: 4px; border-radius: 4px; transition: height 0.12s ease-out, background 0.2s; flex: none; }
   .cursor { position: absolute; top: 2px; bottom: 2px; width: 2px; background: var(--accent); border-radius: 2px; transition: left 0.15s linear; }
   .cursor::before, .cursor::after { content: ""; position: absolute; left: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
