@@ -22,7 +22,10 @@ export function audioPath(fmaDir: string, id: number, subset = "fma_small"): str
 }
 
 /** Tracks in the given subset whose licence allows indexing and whose audio exists. */
-export async function eligibleTracks(fmaDir: string, subset = "small"): Promise<{ eligible: FmaTrack[]; dropped: Record<string, number> }> {
+export async function eligibleTracks(
+  fmaDir: string,
+  subset = "small",
+): Promise<{ eligible: FmaTrack[]; dropped: Record<string, number>; licenceExcluded: { id: number; artist: string }[] }> {
   const rows = readCsv(join(fmaDir, "fma_metadata", "tracks.csv"));
   const h1 = (await rows.next()).value as string[];
   const h2 = (await rows.next()).value as string[];
@@ -44,6 +47,7 @@ export async function eligibleTracks(fmaDir: string, subset = "small"): Promise<
   };
   const eligible: FmaTrack[] = [];
   const dropped: Record<string, number> = {};
+  const licenceExcluded: { id: number; artist: string }[] = [];
   for await (const row of rows) {
     if (row[c.subset] !== subset) continue;
     const id = Number(row[0]);
@@ -51,6 +55,7 @@ export async function eligibleTracks(fmaDir: string, subset = "small"): Promise<
     if (!licence) {
       const k = row[c.licence].trim() || "(none)";
       dropped[k] = (dropped[k] ?? 0) + 1;
+      licenceExcluded.push({ id, artist: row[c.artist].trim() });
       continue;
     }
     if (!existsSync(audioPath(fmaDir, id, `fma_${subset}`))) {
@@ -69,7 +74,7 @@ export async function eligibleTracks(fmaDir: string, subset = "small"): Promise<
     });
   }
   eligible.sort((a, b) => a.id - b.id);
-  return { eligible, dropped };
+  return { eligible, dropped, licenceExcluded };
 }
 
 export function shuffled<T>(items: T[], seed: number): T[] {

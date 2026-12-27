@@ -1,0 +1,122 @@
+{
+  "tracks": 1000,
+  "queries": 200,
+  "negatives": 300,
+  "rows": [
+    {
+      "maxInWindow": 8,
+      "fanout": 3,
+      "hashesPerSecond": 22,
+      "bytesPerTrack": 2576,
+      "projectedMBFor4000": 10.3,
+      "minScore": 21,
+      "msPerQuery": 22.7,
+      "results": {
+        "pink 0 dB": {
+          "top1": 0.955,
+          "accepted": 0.765
+        },
+        "pink -5 dB": {
+          "top1": 0.74,
+          "accepted": 0.385
+        },
+        "phone 5 dB": {
+          "top1": 0.99,
+          "accepted": 0.95
+        }
+      }
+    },
+    {
+      "maxInWindow": 10,
+      "fanout": 4,
+      "hashesPerSecond": 36.5,
+      "bytesPerTrack": 4224,
+      "projectedMBFor4000": 16.9,
+      "minScore": 6,
+      "msPerQuery": 24.5,
+      "results": {
+        "pink 0 dB": {
+          "top1": 0.955,
+          "accepted": 0.905
+        },
+        "pink -5 dB": {
+          "top1": 0.795,
+          "accepted": 0.645
+        },
+        "phone 5 dB": {
+          "top1": 0.985,
+          "accepted": 0.975
+        }
+      }
+    },
+    {
+      "maxInWindow": 12,
+      "fanout": 4,
+      "hashesPerSecond": 43.9,
+      "bytesPerTrack": 5062,
+      "projectedMBFor4000": 20.2,
+      "minScore": 6,
+      "msPerQuery": 23.7,
+      "results": {
+        "pink 0 dB": {
+          "top1": 0.95,
+          "accepted": 0.915
+        },
+        "pink -5 dB": {
+          "top1": 0.81,
+          "accepted": 0.68
+        },
+        "phone 5 dB": {
+          "top1": 0.985,
+          "accepted": 0.975
+        }
+      }
+    },
+    {
+      "maxInWindow": 14,
+      "fanout": 5,
+      "hashesPerSecond": 63.5,
+      "bytesPerTrack": 7263,
+      "projectedMBFor4000": 29.1,
+      "minScore": 13,
+      "msPerQuery": 24.4,
+      "results": {
+        "pink 0 dB": {
+          "top1": 0.965,
+          "accepted": 0.925
+        },
+        "pink -5 dB": {
+          "top1": 0.82,
+          "accepted": 0.695
+        },
+        "phone 5 dB": {
+          "top1": 0.985,
+          "accepted": 0.98
+        }
+      }
+    },
+    {
+      "maxInWindow": 18,
+      "fanout": 6,
+      "hashesPerSecond": 96.7,
+      "bytesPerTrack": 10937,
+      "projectedMBFor4000": 43.7,
+      "minScore": 31,
+      "msPerQuery": 26.6,
+      "results": {
+        "pink 0 dB": {
+          "top1": 0.965,
+          "accepted": 0.86
+        },
+        "pink -5 dB": {
+          "top1": 0.835,
+          "accepted": 0.55
+        },
+        "phone 5 dB": {
+          "top1": 0.985,
+          "accepted": 0.965
+        }
+      }
+    }
+  ]
+}

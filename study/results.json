@@ -1,0 +1,595 @@
+{
+  "generated": "2026-12-27T03:31:24.322Z",
+  "index": {
+    "version": "5a5fe71de585333b",
+    "bytes": 15151310,
+    "tracks": 4000,
+    "keys": 1008730,
+    "postings": 4377131,
+    "seconds": 119952,
+    "hashesPerSecond": 36.5,
+    "params": {
+      "sampleRate": 11025,
+      "win": 1024,
+      "hop": 512
+    },
+    "source": "Free Music Archive, fma_small subset (Defferrard et al., 2017), Creative Commons and public domain tracks only",
+    "built": "2026-12-27T03:08:09.091Z"
+  },
+  "positivesPerCell": 400,
+  "negativeQueries": 4500,
+  "sameArtistNegativeQueries": 110,
+  "sameArtistAccepted": 40,
+  "rule": {
+    "minScore": 16,
+    "minRatio": 2.5,
+    "fp": 0,
+    "tp": 329
+  },
+  "ruleCandidates": [
+    {
+      "minScore": 6,
+      "minRatio": 1.5,
+      "fp": 209,
+      "tp": 365
+    },
+    {
+      "minScore": 6,
+      "minRatio": 2,
+      "fp": 19,
+      "tp": 347
+    },
+    {
+      "minScore": 6,
+      "minRatio": 2.5,
+      "fp": 2,
+      "tp": 331
+    },
+    {
+      "minScore": 6,
+      "minRatio": 3,
+      "fp": 0,
+      "tp": 310
+    },
+    {
+      "minScore": 6,
+      "minRatio": 4,
+      "fp": 0,
+      "tp": 283
+    },
+    {
+      "minScore": 8,
+      "minRatio": 1.5,
+      "fp": 185,
+      "tp": 365
+    },
+    {
+      "minScore": 8,
+      "minRatio": 2,
+      "fp": 18,
+      "tp": 347
+    },
+    {
+      "minScore": 8,
+      "minRatio": 2.5,
+      "fp": 2,
+      "tp": 331
+    },
+    {
+      "minScore": 8,
+      "minRatio": 3,
+      "fp": 0,
+      "tp": 310
+    },
+    {
+      "minScore": 8,
+      "minRatio": 4,
+      "fp": 0,
+      "tp": 283
+    },
+    {
+      "minScore": 10,
+      "minRatio": 1.5,
+      "fp": 155,
+      "tp": 362
+    },
+    {
+      "minScore": 10,
+      "minRatio": 2,
+      "fp": 16,
+      "tp": 347
+    },
+    {
+      "minScore": 10,
+      "minRatio": 2.5,
+      "fp": 2,
+      "tp": 331
+    },
+    {
+      "minScore": 10,
+      "minRatio": 3,
+      "fp": 0,
+      "tp": 310
+    },
+    {
+      "minScore": 10,
+      "minRatio": 4,
+      "fp": 0,
+      "tp": 283
+    },
+    {
+      "minScore": 12,
+      "minRatio": 1.5,
+      "fp": 138,
+      "tp": 358
+    },
+    {
+      "minScore": 12,
+      "minRatio": 2,
+      "fp": 13,
+      "tp": 345
+    },
+    {
+      "minScore": 12,
+      "minRatio": 2.5,
+      "fp": 1,
+      "tp": 331
+    },
+    {
+      "minScore": 12,
+      "minRatio": 3,
+      "fp": 0,
+      "tp": 310
+    },
+    {
+      "minScore": 12,
+      "minRatio": 4,
+      "fp": 0,
+      "tp": 283
+    },
+    {
+      "minScore": 14,
+      "minRatio": 1.5,
+      "fp": 111,
+      "tp": 354
+    },
+    {
+      "minScore": 14,
+      "minRatio": 2,
+      "fp": 11,
+      "tp": 343
+    },
+    {
+      "minScore": 14,
+      "minRatio": 2.5,
+      "fp": 1,
+      "tp": 331
+    },
+    {
+      "minScore": 14,
+      "minRatio": 3,
+      "fp": 0,
+      "tp": 310
+    },
+    {
+      "minScore": 14,
+      "minRatio": 4,
+      "fp": 0,
+      "tp": 283
+    },
+    {
+      "minScore": 16,
+      "minRatio": 1.5,
+      "fp": 83,
+      "tp": 349
+    },
+    {
+      "minScore": 16,
+      "minRatio": 2,
+      "fp": 8,
+      "tp": 339
+    },
+    {
+      "minScore": 16,
+      "minRatio": 2.5,
+      "fp": 0,
+      "tp": 329
+    },
+    {
+      "minScore": 16,
+      "minRatio": 3,
+      "fp": 0,
+      "tp": 310
+    },
+    {
+      "minScore": 16,
+      "minRatio": 4,
+      "fp": 0,
+      "tp": 283
+    },
+    {
+      "minScore": 20,
+      "minRatio": 1.5,
+      "fp": 39,
+      "tp": 341
+    },
+    {
+      "minScore": 20,
+      "minRatio": 2,
+      "fp": 5,
+      "tp": 333
+    },
+    {
+      "minScore": 20,
+      "minRatio": 2.5,
+      "fp": 0,
+      "tp": 325
+    },
+    {
+      "minScore": 20,
+      "minRatio": 3,
+      "fp": 0,
+      "tp": 308
+    },
+    {
+      "minScore": 20,
+      "minRatio": 4,
+      "fp": 0,
+      "tp": 281
+    }
+  ],
+  "falsePositiveRate": 0,
+  "wrongTrackAcceptedRate": 0,
+  "negativeScore": {
+    "median": 11,
+    "p99": 26,
+    "max": 55
+  },
+  "negativeRatio": {
+    "median": 1.11,
+    "p99": 1.75,
+    "max": 2.8
+  },
+  "positiveScoreCleanByLength": {
+    "3": {
+      "median": 129,
+      "p05": 76
+    },
+    "5": {
+      "median": 238,
+      "p05": 158
+    },
+    "10": {
+      "median": 501,
+      "p05": 346
+    }
+  },
+  "accuracy": {
+    "white": {
+      "3": {
+        "0": 0.7775,
+        "5": 0.8875,
+        "10": 0.9475,
+        "15": 0.975,
+        "20": 0.98,
+        "-15": 0.0075,
+        "-10": 0.125,
+        "-5": 0.45,
+        "Infinity": 1
+      },
+      "5": {
+        "0": 0.8875,
+        "5": 0.9275,
+        "10": 0.975,
+        "15": 0.9825,
+        "20": 0.9825,
+        "-15": 0.0225,
+        "-10": 0.28,
+        "-5": 0.6825,
+        "Infinity": 0.9925
+      },
+      "10": {
+        "0": 0.9425,
+        "5": 0.9725,
+        "10": 0.99,
+        "15": 0.995,
+        "20": 0.9925,
+        "-15": 0.095,
+        "-10": 0.55,
+        "-5": 0.8675,
+        "Infinity": 1
+      }
+    },
+    "pink": {
+      "3": {
+        "0": 0.685,
+        "5": 0.885,
+        "10": 0.9575,
+        "15": 0.9775,
+        "20": 0.9825,
+        "-15": 0.015,
+        "-10": 0.105,
+        "-5": 0.3625,
+        "Infinity": 1
+      },
+      "5": {
+        "0": 0.8225,
+        "5": 0.9375,
+        "10": 0.975,
+        "15": 0.9775,
+        "20": 0.9875,
+        "-15": 0.0125,
+        "-10": 0.1975,
+        "-5": 0.575,
+        "Infinity": 0.9925
+      },
+      "10": {
+        "0": 0.9275,
+        "5": 0.9725,
+        "10": 0.9875,
+        "15": 0.9925,
+        "20": 0.995,
+        "-15": 0.035,
+        "-10": 0.4,
+        "-5": 0.7225,
+        "Infinity": 1
+      }
+    },
+    "phone": {
+      "3": {
+        "0": 0.8275,
+        "5": 0.9175,
+        "10": 0.96,
+        "15": 0.9625,
+        "20": 0.975,
+        "-15": 0.0275,
+        "-10": 0.2125,
+        "-5": 0.6025,
+        "Infinity": 0.975
+      },
+      "5": {
+        "0": 0.9275,
+        "5": 0.9625,
+        "10": 0.98,
+        "15": 0.985,
+        "20": 0.985,
+        "-15": 0.05,
+        "-10": 0.4025,
+        "-5": 0.79,
+        "Infinity": 0.9875
+      },
+      "10": {
+        "0": 0.98,
+        "5": 0.985,
+        "10": 0.9925,
+        "15": 0.9925,
+        "20": 0.995,
+        "-15": 0.175,
+        "-10": 0.71,
+        "-5": 0.9275,
+        "Infinity": 0.995
+      }
+    }
+  },
+  "ablation": {
+    "1": {
+      "clean, 3 s": 0.7675,
+      "clean, 5 s": 0.9225,
+      "clean, 10 s": 0.9925,
+      "5 dB, 3 s": 0.46,
+      "5 dB, 5 s": 0.7225,
+      "5 dB, 10 s": 0.91,
+      "0 dB, 3 s": 0.2275,
+      "0 dB, 5 s": 0.4325,
+      "0 dB, 10 s": 0.78
+    },
+    "4": {
+      "clean, 3 s": 1,
+      "clean, 5 s": 0.9925,
+      "clean, 10 s": 1,
+      "5 dB, 3 s": 0.885,
+      "5 dB, 5 s": 0.9375,
+      "5 dB, 10 s": 0.9725,
+      "0 dB, 3 s": 0.685,
+      "0 dB, 5 s": 0.8225,
+      "0 dB, 10 s": 0.9275
+    }
+  },
+  "timingMs": {
+    "median": 24.437264000007417,
+    "p95": 54.40461399999913,
+    "byLength": {
+      "3": {
+        "median": 14.603904000017792,
+        "p95": 16.73728699993808
+      },
+      "5": {
+        "median": 24.437264000007417,
+        "p95": 27.862525000004098
+      },
+      "10": {
+        "median": 50.12582700001076,
+        "p95": 57.008717999910004
+      }
+    }
+  },
+  "validation": {
+    "tracks": 1000,
+    "queries": 8985,
+    "accepted": 24,
+    "falsePositiveRate": 0.002671118530884808,
+    "falsePositiveRateUpper95": 0.003971822221238875,
+    "sameArtistQueries": 15,
+    "sameArtistAccepted": 9,
+    "hits": [
+      {
+        "id": 41018,
+        "len": 5,
+        "cond": "pink",
+        "score": 18,
+        "second": 7
+      },
+      {
+        "id": 41018,
+        "len": 10,
+        "cond": "clean",
+        "score": 24,
+        "second": 8
+      },
+      {
+        "id": 41018,
+        "len": 10,
+        "cond": "pink",
+        "score": 24,
+        "second": 8
+      },
+      {
+        "id": 41018,
+        "len": 10,
+        "cond": "phone",
+        "score": 34,
+        "second": 9
+      },
+      {
+        "id": 41019,
+        "len": 3,
+        "cond": "clean",
+        "score": 96,
+        "second": 24
+      },
+      {
+        "id": 41019,
+        "len": 3,
+        "cond": "pink",
+        "score": 94,
+        "second": 28
+      },
+      {
+        "id": 41019,
+        "len": 3,
+        "cond": "phone",
+        "score": 103,
+        "second": 29
+      },
+      {
+        "id": 41019,
+        "len": 5,
+        "cond": "clean",
+        "score": 79,
+        "second": 20
+      },
+      {
+        "id": 41019,
+        "len": 5,
+        "cond": "pink",
+        "score": 93,
+        "second": 30
+      },
+      {
+        "id": 41019,
+        "len": 5,
+        "cond": "phone",
+        "score": 85,
+        "second": 23
+      },
+      {
+        "id": 41019,
+        "len": 10,
+        "cond": "clean",
+        "score": 148,
+        "second": 24
+      },
+      {
+        "id": 41019,
+        "len": 10,
+        "cond": "pink",
+        "score": 154,
+        "second": 41
+      },
+      {
+        "id": 41019,
+        "len": 10,
+        "cond": "phone",
+        "score": 167,
+        "second": 30
+      },
+      {
+        "id": 41020,
+        "len": 3,
+        "cond": "clean",
+        "score": 132,
+        "second": 45
+      },
+      {
+        "id": 41020,
+        "len": 5,
+        "cond": "clean",
+        "score": 23,
+        "second": 8
+      },
+      {
+        "id": 41020,
+        "len": 5,
+        "cond": "pink",
+        "score": 27,
+        "second": 9
+      },
+      {
+        "id": 41020,
+        "len": 10,
+        "cond": "clean",
+        "score": 324,
+        "second": 66
+      },
+      {
+        "id": 41020,
+        "len": 10,
+        "cond": "pink",
+        "score": 271,
+        "second": 35
+      },
+      {
+        "id": 41020,
+        "len": 10,
+        "cond": "phone",
+        "score": 287,
+        "second": 49
+      },
+      {
+        "id": 42020,
+        "len": 10,
+        "cond": "clean",
+        "score": 70,
+        "second": 19
+      },
+      {
+        "id": 42020,
+        "len": 10,
+        "cond": "pink",
+        "score": 70,
+        "second": 17
+      },
+      {
+        "id": 42020,
+        "len": 10,
+        "cond": "phone",
+        "score": 73,
+        "second": 20
+      },
+      {
+        "id": 42031,
+        "len": 5,
+        "cond": "pink",
+        "score": 37,
+        "second": 10
+      },
+      {
+        "id": 56695,
+        "len": 5,
+        "cond": "clean",
+        "score": 16,
+        "second": 6
+      }
+    ]
+  }
+}

@@ -245,7 +245,7 @@ export class SongId {
  * Decision rule for reporting a match. Thresholds come from the
  * false-positive analysis in STUDY.md.
  */
-export const DEFAULT_ACCEPT = { minScore: 12, minRatio: 2.5 };
+export const DEFAULT_ACCEPT = { minScore: 16, minRatio: 2.5 };
 
 export function isConfident(r: MatchResult | null, rule = DEFAULT_ACCEPT): boolean {
   if (!r || r.track < 0) return false;

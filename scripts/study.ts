@@ -13,7 +13,8 @@ import { parseArgs } from "node:util";
 import { SongId, type MatchResult } from "../web/src/core/songid.ts";
 import { mulberry32 } from "../web/src/core/synth.ts";
 import { decodeAudio, mapLimit } from "./lib/audio.ts";
-import { audioPath } from "./lib/fma.ts";
+import { audioPath, eligibleTracks } from "./lib/fma.ts";
+import { loadPcm } from "./lib/pcm.ts";
 import { degrade, type Condition } from "./lib/noise.ts";
 import { lineChart } from "./lib/svg.ts";
 
@@ -30,7 +31,7 @@ const wasm = await readFile(new URL("../web/public/songid.wasm", import.meta.url
 const s = await SongId.load(wasm);
 const indexBytes = new Uint8Array(await readFile("web/public/data/index.sgid"));
 s.loadIndex(indexBytes);
-const tracks = JSON.parse(await readFile("web/public/data/tracks.json", "utf8")) as { id: number }[];
+const tracks = JSON.parse(await readFile("web/public/data/tracks.json", "utf8")) as { id: number; artist: string; title: string }[];
 const holdout = JSON.parse(await readFile("data/holdout.json", "utf8")) as number[];
 const manifest = JSON.parse(await readFile("web/public/data/manifest.json", "utf8"));
 const sr = s.sampleRate;
@@ -46,6 +47,7 @@ interface Trial {
   len: number;
   shifts: number;
   truth: number; // track number, or -1 for negatives
+  sameArtist?: boolean; // negatives: best match is by the query track's artist
   track: number;
   score: number;
   second: number;
@@ -66,8 +68,14 @@ function excerpt(pcm: Float32Array, len: number): Float32Array {
 }
 
 async function decodeMany(ids: number[]): Promise<(Float32Array | null)[]> {
-  return mapLimit(ids, 4, (id) => decodeAudio(audioPath(args.fma!, id), sr).catch(() => null));
+  return mapLimit(ids, 4, (id) => loadPcm(args.fma!, id, sr).catch(() => decodeAudio(audioPath(args.fma!, id), sr).catch(() => null)));
 }
+
+// Artist names for held-out tracks: a "false positive" on another track by
+// the same artist is usually a remix, edit or instrumental of the same
+// recording, which FMA lists under a separate id.
+const artistOf = new Map((await eligibleTracks(args.fma!)).eligible.map((t) => [t.id, t.artist.toLowerCase()]));
+const norm = (a: string) => a.toLowerCase().trim();
 
 const trials: Trial[] = [];
 
@@ -118,15 +126,18 @@ process.stdout.write("\n");
 const negIds = holdout.slice(0, Number(args.negatives));
 console.log(`negatives: ${negIds.length} held-out tracks`);
 for (let b = 0; b < negIds.length; b += 16) {
-  const pcms = await decodeMany(negIds.slice(b, b + 16));
-  for (const pcm of pcms) {
+  const ids = negIds.slice(b, b + 16);
+  const pcms = await decodeMany(ids);
+  for (const [j, pcm] of pcms.entries()) {
     if (!pcm) continue;
+    const artist = artistOf.get(ids[j]) ?? "";
     for (const len of LENGTHS) {
       const clip = excerpt(pcm, len);
       for (const [cond, snr] of [["clean", Infinity], ["pink", 5], ["phone", 10]] as const) {
         const x = cond === "clean" ? clip : degrade(clip, cond, snr, (rand() * 1e9) | 0, sr);
         const { r, ms } = query(x, 4);
-        trials.push({ cond, snr, len, shifts: 4, truth: -1, track: r.track, score: r.score, second: r.secondScore, ms });
+        const sameArtist = r.track >= 0 && artist !== "" && norm(tracks[r.track].artist) === artist;
+        trials.push({ cond, snr, len, shifts: 4, truth: -1, sameArtist, track: r.track, score: r.score, second: r.secondScore, ms });
       }
     }
   }
@@ -135,7 +146,10 @@ for (let b = 0; b < negIds.length; b += 16) {
 process.stdout.write("\n");
 
 // ---- choose the acceptance rule -----------------------------------------
-const negatives = trials.filter((t) => t.truth < 0);
+const allNegatives = trials.filter((t) => t.truth < 0);
+// Threshold on unrelated audio; same-artist hits are reported separately.
+const negatives = allNegatives.filter((t) => !t.sameArtist);
+const sameArtistNeg = allNegatives.filter((t) => t.sameArtist);
 const accepts = (t: Trial, minScore: number, minRatio: number) => t.score >= minScore && t.score >= minRatio * Math.max(1, t.second);
 const candidates: { minScore: number; minRatio: number; fp: number; tp: number }[] = [];
 const tuning = trials.filter((t) => t.truth >= 0 && t.shifts === 4 && t.len === 5 && t.cond === "pink" && t.snr === 0);
@@ -195,18 +209,26 @@ const msByLen = Object.fromEntries(
   }),
 );
 const negScores = negatives.map((t) => t.score).sort((a, b) => a - b);
+const negRatios = negatives.map((t) => t.score / Math.max(1, t.second)).sort((a, b) => a - b);
 
 await mkdir("study", { recursive: true });
 const results = {
   generated: new Date().toISOString(),
   index: manifest,
   positivesPerCell: nq,
-  negativeQueries: negatives.length,
+  negativeQueries: allNegatives.length,
+  sameArtistNegativeQueries: sameArtistNeg.length,
+  sameArtistAccepted: sameArtistNeg.filter((t) => accepts(t, rule.minScore, rule.minRatio)).length,
   rule,
   ruleCandidates: candidates,
   falsePositiveRate: fpRate,
   wrongTrackAcceptedRate: top1Wrong,
   negativeScore: { median: negScores[negScores.length >> 1], p99: negScores[Math.floor(negScores.length * 0.99)], max: negScores[negScores.length - 1] },
+  negativeRatio: { median: +negRatios[negRatios.length >> 1].toFixed(2), p99: +negRatios[Math.floor(negRatios.length * 0.99)].toFixed(2), max: +negRatios[negRatios.length - 1].toFixed(2) },
+  positiveScoreCleanByLength: Object.fromEntries(LENGTHS.map((len) => {
+    const xs = pos.filter((t) => t.cond === "clean" && t.len === len && t.track === t.truth).map((t) => t.score).sort((a, b) => a - b);
+    return [len, { median: xs[xs.length >> 1], p05: xs[Math.floor(xs.length * 0.05)] }];
+  })),
   accuracy,
   ablation,
   timingMs: { median: msAll[msAll.length >> 1], p95: msAll[Math.floor(msAll.length * 0.95)], byLength: msByLen },
