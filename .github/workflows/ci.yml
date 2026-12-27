@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Zig 0.17.1
+        run: |
+          python -m pip install ziglang==0.17.1
+          mkdir -p "$HOME/.local/bin"
+          printf '#!/bin/sh\nexec python -m ziglang "$@"\n' > "$HOME/.local/bin/zig"
+          chmod +x "$HOME/.local/bin/zig"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Zig unit tests
+        run: zig build test --summary all
+      - name: Build songid.wasm and check the committed copy is current
+        run: |
+          zig build
+          git diff --exit-code --stat web/public/songid.wasm
+      - name: Type check
+        run: npm run typecheck
+      - name: Node tests (WASM end to end)
+        run: npm test
+      - name: Build the site
+        run: npx vite build web
