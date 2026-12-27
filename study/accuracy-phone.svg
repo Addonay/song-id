@@ -22,40 +22,40 @@
 <text x="420" y="302" text-anchor="middle" fill="#6b7280">clean</text>
 <text x="239" y="326" text-anchor="middle" fill="#374151">signal-to-noise ratio (dB)</text>
 <text transform="translate(16 162) rotate(-90)" text-anchor="middle" fill="#374151">accepted and correct (%)</text>
-<polyline points="58.0,277.3 103.3,232.2 148.5,137.0 193.8,82.1 239.0,60.1 284.3,49.8 329.5,49.2 374.8,46.1 420.0,46.1" fill="none" stroke="#0f766e" stroke-width="2.5" stroke-linejoin="round"/>
-<circle cx="58.0" cy="277.3" r="3.2" fill="#0f766e"/>
-<circle cx="103.3" cy="232.2" r="3.2" fill="#0f766e"/>
-<circle cx="148.5" cy="137.0" r="3.2" fill="#0f766e"/>
-<circle cx="193.8" cy="82.1" r="3.2" fill="#0f766e"/>
-<circle cx="239.0" cy="60.1" r="3.2" fill="#0f766e"/>
-<circle cx="284.3" cy="49.8" r="3.2" fill="#0f766e"/>
-<circle cx="329.5" cy="49.2" r="3.2" fill="#0f766e"/>
-<circle cx="374.8" cy="46.1" r="3.2" fill="#0f766e"/>
-<circle cx="420.0" cy="46.1" r="3.2" fill="#0f766e"/>
+<polyline points="58.0,281.6 103.3,249.8 148.5,177.9 193.8,119.9 239.0,84.5 284.3,68.1 329.5,63.8 374.8,56.5 420.0,57.7" fill="none" stroke="#0f766e" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="58.0" cy="281.6" r="3.2" fill="#0f766e"/>
+<circle cx="103.3" cy="249.8" r="3.2" fill="#0f766e"/>
+<circle cx="148.5" cy="177.9" r="3.2" fill="#0f766e"/>
+<circle cx="193.8" cy="119.9" r="3.2" fill="#0f766e"/>
+<circle cx="239.0" cy="84.5" r="3.2" fill="#0f766e"/>
+<circle cx="284.3" cy="68.1" r="3.2" fill="#0f766e"/>
+<circle cx="329.5" cy="63.8" r="3.2" fill="#0f766e"/>
+<circle cx="374.8" cy="56.5" r="3.2" fill="#0f766e"/>
+<circle cx="420.0" cy="57.7" r="3.2" fill="#0f766e"/>
 <line x1="438" x2="460" y1="54" y2="54" stroke="#0f766e" stroke-width="2.5"/>
 <text x="466" y="58" fill="#111827">3 s query</text>
-<polyline points="58.0,271.8 103.3,185.8 148.5,91.2 193.8,57.7 239.0,49.2 284.3,44.9 329.5,43.7 374.8,43.7 420.0,43.0" fill="none" stroke="#d97706" stroke-width="2.5" stroke-linejoin="round"/>
-<circle cx="58.0" cy="271.8" r="3.2" fill="#d97706"/>
-<circle cx="103.3" cy="185.8" r="3.2" fill="#d97706"/>
-<circle cx="148.5" cy="91.2" r="3.2" fill="#d97706"/>
-<circle cx="193.8" cy="57.7" r="3.2" fill="#d97706"/>
-<circle cx="239.0" cy="49.2" r="3.2" fill="#d97706"/>
-<circle cx="284.3" cy="44.9" r="3.2" fill="#d97706"/>
-<circle cx="329.5" cy="43.7" r="3.2" fill="#d97706"/>
-<circle cx="374.8" cy="43.7" r="3.2" fill="#d97706"/>
-<circle cx="420.0" cy="43.0" r="3.2" fill="#d97706"/>
+<polyline points="58.0,274.9 103.3,207.8 148.5,118.7 193.8,66.8 239.0,58.3 284.3,47.3 329.5,45.5 374.8,45.5 420.0,44.9" fill="none" stroke="#d97706" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="58.0" cy="274.9" r="3.2" fill="#d97706"/>
+<circle cx="103.3" cy="207.8" r="3.2" fill="#d97706"/>
+<circle cx="148.5" cy="118.7" r="3.2" fill="#d97706"/>
+<circle cx="193.8" cy="66.8" r="3.2" fill="#d97706"/>
+<circle cx="239.0" cy="58.3" r="3.2" fill="#d97706"/>
+<circle cx="284.3" cy="47.3" r="3.2" fill="#d97706"/>
+<circle cx="329.5" cy="45.5" r="3.2" fill="#d97706"/>
+<circle cx="374.8" cy="45.5" r="3.2" fill="#d97706"/>
+<circle cx="420.0" cy="44.9" r="3.2" fill="#d97706"/>
 <line x1="438" x2="460" y1="76" y2="76" stroke="#d97706" stroke-width="2.5"/>
 <text x="466" y="80" fill="#111827">5 s query</text>
-<polyline points="58.0,241.3 103.3,110.8 148.5,57.7 193.8,44.9 239.0,43.7 284.3,41.8 329.5,41.8 374.8,41.2 420.0,41.2" fill="none" stroke="#7c3aed" stroke-width="2.5" stroke-linejoin="round"/>
-<circle cx="58.0" cy="241.3" r="3.2" fill="#7c3aed"/>
-<circle cx="103.3" cy="110.8" r="3.2" fill="#7c3aed"/>
-<circle cx="148.5" cy="57.7" r="3.2" fill="#7c3aed"/>
-<circle cx="193.8" cy="44.9" r="3.2" fill="#7c3aed"/>
-<circle cx="239.0" cy="43.7" r="3.2" fill="#7c3aed"/>
-<circle cx="284.3" cy="41.8" r="3.2" fill="#7c3aed"/>
-<circle cx="329.5" cy="41.8" r="3.2" fill="#7c3aed"/>
-<circle cx="374.8" cy="41.2" r="3.2" fill="#7c3aed"/>
-<circle cx="420.0" cy="41.2" r="3.2" fill="#7c3aed"/>
+<polyline points="58.0,252.3 103.3,130.9 148.5,69.3 193.8,48.5 239.0,44.9 284.3,44.3 329.5,42.4 374.8,43.0 420.0,43.0" fill="none" stroke="#7c3aed" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="58.0" cy="252.3" r="3.2" fill="#7c3aed"/>
+<circle cx="103.3" cy="130.9" r="3.2" fill="#7c3aed"/>
+<circle cx="148.5" cy="69.3" r="3.2" fill="#7c3aed"/>
+<circle cx="193.8" cy="48.5" r="3.2" fill="#7c3aed"/>
+<circle cx="239.0" cy="44.9" r="3.2" fill="#7c3aed"/>
+<circle cx="284.3" cy="44.3" r="3.2" fill="#7c3aed"/>
+<circle cx="329.5" cy="42.4" r="3.2" fill="#7c3aed"/>
+<circle cx="374.8" cy="43.0" r="3.2" fill="#7c3aed"/>
+<circle cx="420.0" cy="43.0" r="3.2" fill="#7c3aed"/>
 <line x1="438" x2="460" y1="98" y2="98" stroke="#7c3aed" stroke-width="2.5"/>
 <text x="466" y="102" fill="#111827">10 s query</text>
 </svg>

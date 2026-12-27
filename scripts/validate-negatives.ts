@@ -9,6 +9,8 @@
 // redistributed. Hits on a track by the same artist are counted apart, as
 // in the study. Writes study/validation.json with every query's score, so
 // the rule can be re-applied, and the rule from study/results.json applied.
+// With --rescore it skips the queries and re-applies the current rule to the
+// scores already in study/validation.json.
 
 import { readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -21,18 +23,26 @@ import { degrade } from "./lib/noise.ts";
 import { loadShards, readTracks } from "./lib/index-files.ts";
 
 const { values: args } = parseArgs({
-  options: { fma: { type: "string", default: "data/fma" }, limit: { type: "string", default: "100000" } },
+  options: { fma: { type: "string", default: "data/fma" }, limit: { type: "string", default: "100000" }, rescore: { type: "boolean", default: false } },
 });
 
+type Raw = { id: number; len: number; cond: string; score: number; second: number; track: number; sameArtist: boolean };
+const tracks = await readTracks();
+let raw: Raw[] = [];
+let poolSize: number;
+if (args.rescore) {
+  const prev = JSON.parse(await readFile("study/validation.json", "utf8"));
+  raw = prev.raw;
+  poolSize = prev.tracks;
+} else {
 const s = await SongId.load(await readFile("static/songid.wasm"));
 await loadShards(s);
-const tracks = await readTracks();
 const sr = s.sampleRate;
 const { licenceExcluded } = await eligibleTracks(args.fma!);
 const pool = licenceExcluded.filter((t) => existsSync(audioPath(args.fma!, t.id))).slice(0, Number(args.limit));
+poolSize = pool.length;
 console.log(`${pool.length} tracks excluded by licence, used as unseen audio`);
 const rand = mulberry32(11);
-const raw: { id: number; len: number; cond: string; score: number; second: number; track: number; sameArtist: boolean }[] = [];
 for (let b = 0; b < pool.length; b += 32) {
   const batch = pool.slice(b, b + 32);
   const pcms = await mapLimit(batch, 4, (t) => decodeAudio(audioPath(args.fma!, t.id), sr).catch(() => null));
@@ -54,6 +64,7 @@ for (let b = 0; b < pool.length; b += 32) {
   process.stdout.write(`\r${Math.min(b + 32, pool.length)}/${pool.length}, ${raw.length} queries`);
 }
 process.stdout.write("\n");
+}
 // 95% upper bound on the false-positive rate (exact binomial; "rule of
 // three" when nothing was accepted).
 function upper95(k: number, n: number): number {
@@ -74,12 +85,12 @@ function upper95(k: number, n: number): number {
 // while this ran).
 const results = JSON.parse(await readFile("study/results.json", "utf8"));
 const rule = { minScore: results.rule.minScore, minRatio: results.rule.minRatio };
-const ok = (q: (typeof raw)[number]) => q.score >= rule.minScore && q.score >= rule.minRatio * Math.max(1, q.second);
+const ok = (q: Raw) => q.score >= rule.minScore && q.score >= rule.minRatio * Math.max(1, q.second);
 const unrelated = raw.filter((q) => !q.sameArtist);
 const accepted = unrelated.filter(ok);
 const validation = {
   rule,
-  tracks: pool.length,
+  tracks: poolSize,
   queries: unrelated.length,
   accepted: accepted.length,
   falsePositiveRate: accepted.length / unrelated.length,

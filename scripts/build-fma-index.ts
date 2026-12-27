@@ -33,8 +33,8 @@ const { values: args } = parseArgs({
     shards: { type: "string", default: "4" },
     // Index-side density; queries use the denser defaults built into the
     // WASM module (asymmetric fingerprinting, see STUDY.md).
-    "index-peaks": { type: "string", default: "8" },
-    "index-fanout": { type: "string", default: "3" },
+    "index-peaks": { type: "string", default: "6" },
+    "index-fanout": { type: "string", default: "2" },
   },
 });
 const nTracks = Number(args.tracks);
