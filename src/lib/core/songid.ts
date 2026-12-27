@@ -72,6 +72,54 @@ interface Exports {
   sg_matched_len(): number;
   sg_track_offsets(track: number): number;
   sg_offsets_ptr(): number;
+  hm_set_params(jumpCost: number, voicing: number, harmonicDecay: number): void;
+  hm_set_match(shortlist: number, intervalTolerance: number, gapPenalty: number, errorCap: number, rerank: number): void;
+  hm_frame_rate(): number;
+  hm_min_midi(): number;
+  hm_extract(ptr: number, n: number): number;
+  hm_track_ptr(): number;
+  hm_contour_ptr(): number;
+  hm_contour_len(): number;
+  hm_notes_ptr(): number;
+  hm_notes_len(): number;
+  hm_builder_reset(): void;
+  hm_builder_add(empty: number): number;
+  hm_builder_finish(): number;
+  hm_encoded_ptr(): number;
+  hm_index_load(ptr: number, len: number): number;
+  hm_match(): number;
+  hm_results_ptr(): number;
+}
+
+/** A note of an extracted melody. */
+export interface Note {
+  /** MIDI pitch. */
+  midi: number;
+  /** Start and length in contour frames (10 per second). */
+  start: number;
+  len: number;
+}
+
+export interface Melody {
+  /** Pitch per analysis frame in MIDI units, 0 where unvoiced. */
+  track: Float32Array;
+  frameRate: number;
+  /** Pitch every 100 ms in fifths of a semitone above `minMidi`; 255 = none. */
+  contour: Uint8Array;
+  minMidi: number;
+  notes: Note[];
+}
+
+export interface MelodyCandidate {
+  track: number;
+  /** Mean pitch error in semitones after alignment; lower is better. */
+  cost: number;
+  noteScore: number;
+  /** Where the hum starts in the song, in seconds, and how much slower the song is. */
+  start: number;
+  scale: number;
+  /** Semitones the hum is above the song. */
+  transpose: number;
 }
 
 export class SongId {
@@ -264,6 +312,68 @@ export class SongId {
     const n = this.x.sg_track_offsets(track);
     if (n < 0) throw new Error("songid: no index or fingerprint");
     return new Int32Array(this.buffer(), this.x.sg_offsets_ptr(), n).slice();
+  }
+
+  // ---- melody (humming) ----
+
+  setMelodyParams(p: { jumpCost?: number; voicing?: number; harmonicDecay?: number }): void {
+    this.x.hm_set_params(p.jumpCost ?? 0, p.voicing ?? 0, p.harmonicDecay ?? 0);
+  }
+
+  setMelodyMatch(p: { shortlist?: number; intervalTolerance?: number; gapPenalty?: number; errorCap?: number; rerank?: number }): void {
+    this.x.hm_set_match(p.shortlist ?? 0, p.intervalTolerance ?? 0, p.gapPenalty ?? 0, p.errorCap ?? 0, p.rerank ?? -1);
+  }
+
+  /** Extracts the predominant melody of samples at the analysis rate. */
+  extractMelody(samples: Float32Array): Melody {
+    const frames = this.withSamples(samples, (ptr) => this.x.hm_extract(ptr, samples.length));
+    if (frames < 0) throw new Error("songid: melody extraction failed");
+    const minMidi = this.x.hm_min_midi();
+    const track = new Float32Array(this.buffer(), this.x.hm_track_ptr(), frames).slice();
+    const contour = new Uint8Array(this.buffer(), this.x.hm_contour_ptr(), this.x.hm_contour_len()).slice();
+    const raw = new Uint8Array(this.buffer(), this.x.hm_notes_ptr(), 3 * this.x.hm_notes_len());
+    const notes: Note[] = [];
+    let at = 0;
+    for (let i = 0; i < raw.length; i += 3) {
+      at += raw[i + 2];
+      notes.push({ midi: minMidi + raw[i] / 5, start: at, len: raw[i + 1] });
+      at += raw[i + 1];
+    }
+    return { track, frameRate: this.x.hm_frame_rate(), contour, minMidi, notes };
+  }
+
+  melodyBuilderReset(): void {
+    this.x.hm_builder_reset();
+  }
+
+  /** Adds the last extracted melody as the next track, or an empty entry. */
+  melodyBuilderAdd(empty = false): void {
+    if (this.x.hm_builder_add(empty ? 1 : 0) < 0) throw new Error("songid: melody builder failed");
+  }
+
+  melodyBuilderFinish(): Uint8Array {
+    const n = this.x.hm_builder_finish();
+    if (n < 0) throw new Error("songid: melody encode failed");
+    return new Uint8Array(this.buffer(), this.x.hm_encoded_ptr(), n).slice();
+  }
+
+  loadMelodyIndex(bytes: Uint8Array): number {
+    const n = this.withBytes(bytes, (ptr) => this.x.hm_index_load(ptr, bytes.byteLength));
+    if (n < 0) throw new Error("songid: bad melody index");
+    return n;
+  }
+
+  /** Ranks indexed songs against the last extracted melody, best first. */
+  matchMelody(): MelodyCandidate[] {
+    const n = this.x.hm_match();
+    if (n < 0) return [];
+    const u = new Uint32Array(this.buffer(), this.x.hm_results_ptr(), n * 6);
+    const f = new Float32Array(this.buffer(), this.x.hm_results_ptr(), n * 6);
+    const out: MelodyCandidate[] = [];
+    for (let i = 0; i < n; i++) {
+      out.push({ track: u[i * 6], cost: f[i * 6 + 1], noteScore: f[i * 6 + 2], start: f[i * 6 + 3] / 10, scale: f[i * 6 + 4], transpose: f[i * 6 + 5] });
+    }
+    return out;
   }
 
   /** Indices of query hashes that agree with the last match's alignment. */

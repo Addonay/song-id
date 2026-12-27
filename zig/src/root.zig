@@ -6,6 +6,7 @@ pub const resample = @import("resample.zig");
 pub const fingerprint = @import("fingerprint.zig");
 pub const index = @import("index.zig");
 pub const pipeline = @import("pipeline.zig");
+pub const melody = @import("melody.zig");
 
 test {
     @import("std").testing.refAllDecls(@This());

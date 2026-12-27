@@ -275,3 +275,120 @@ export fn sg_track_offsets(track: u32) i32 {
 export fn sg_offsets_ptr() [*]const i32 {
     return offsets.items.ptr;
 }
+
+// ---- melody (humming) ---------------------------------------------------
+
+const mel = core.melody;
+var mel_params: mel.Params = .{};
+var mel_opts: mel.MatchOptions = .{};
+var extractor: ?mel.Extractor = null;
+var mel_builder: ?mel.Builder = null;
+var mel_encoded: std.ArrayList(u8) = .empty;
+var mel_bytes: []align(4) u8 = &.{};
+var mel_index: mel.Index = .{};
+var mel_matcher: mel.Matcher = .{ .allocator = allocator };
+var mel_results: []const mel.Candidate = &.{};
+
+fn getExtractor() !*mel.Extractor {
+    if (extractor == null) extractor = try mel.Extractor.init(allocator, mel_params);
+    return &extractor.?;
+}
+
+/// Tuning knobs (study use). Pass 0 to keep a value.
+export fn hm_set_params(jump_cost: f32, voicing: f32, harmonic_decay: f32) void {
+    if (jump_cost != 0) mel_params.jump_cost = jump_cost;
+    if (voicing != 0) mel_params.voicing = voicing;
+    if (harmonic_decay != 0) mel_params.harmonic_decay = harmonic_decay;
+    if (extractor) |*e| e.params = mel_params;
+}
+
+export fn hm_set_match(shortlist: u32, interval_tolerance: f32, gap_penalty: f32, error_cap: f32, rerank: i32) void {
+    if (shortlist != 0) mel_opts.shortlist = shortlist;
+    if (rerank >= 0) mel_opts.rerank = @intCast(rerank);
+    if (interval_tolerance != 0) mel_opts.interval_tolerance = interval_tolerance;
+    if (gap_penalty != 0) mel_opts.gap_penalty = gap_penalty;
+    if (error_cap != 0) mel_opts.error_cap = error_cap;
+}
+
+export fn hm_frame_rate() f32 {
+    return mel_params.frameRate();
+}
+export fn hm_min_midi() f32 {
+    return mel_params.min_midi;
+}
+
+/// Extracts the melody of `n` samples at the analysis rate. Returns the
+/// number of pitch frames, or -1.
+export fn hm_extract(samples: [*]const f32, n: usize) i32 {
+    const e = getExtractor() catch return -1;
+    e.run(samples[0..n]) catch return -1;
+    return @intCast(e.track.items.len);
+}
+
+export fn hm_track_ptr() [*]const f32 {
+    return extractor.?.track.items.ptr;
+}
+export fn hm_contour_ptr() [*]const u8 {
+    return extractor.?.contour.items.ptr;
+}
+export fn hm_contour_len() u32 {
+    return @intCast(extractor.?.contour.items.len);
+}
+export fn hm_notes_ptr() [*]const mel.Note {
+    return extractor.?.notes.items.ptr;
+}
+export fn hm_notes_len() u32 {
+    return @intCast(extractor.?.notes.items.len);
+}
+
+export fn hm_builder_reset() void {
+    if (mel_builder) |*b| b.deinit();
+    mel_builder = .{ .allocator = allocator };
+}
+
+/// Adds the last extracted melody as the next track, or an empty entry for
+/// a track with no usable melody. Returns 0, or -1.
+export fn hm_builder_add(empty: u32) i32 {
+    const b = &(mel_builder orelse return -1);
+    if (empty != 0) {
+        b.add(&.{}, &.{}) catch return -1;
+        return 0;
+    }
+    const e = &(extractor orelse return -1);
+    b.add(e.notes.items, e.contour.items) catch return -1;
+    return 0;
+}
+
+/// Encodes the built index. Returns its length (read from
+/// `hm_encoded_ptr`), or -1.
+export fn hm_builder_finish() i32 {
+    const b = &(mel_builder orelse return -1);
+    b.encode(&mel_encoded) catch return -1;
+    return @intCast(mel_encoded.items.len);
+}
+export fn hm_encoded_ptr() [*]const u8 {
+    return mel_encoded.items.ptr;
+}
+
+/// Loads an encoded melody index (copied). Returns the track count, or -1.
+export fn hm_index_load(ptr: [*]const u8, len: usize) i32 {
+    allocator.free(mel_bytes);
+    mel_bytes = &.{};
+    mel_index = .{};
+    mel_bytes = allocator.alignedAlloc(u8, .@"4", len) catch return -1;
+    @memcpy(mel_bytes, ptr[0..len]);
+    mel_index = mel.Index.decode(mel_bytes) catch return -1;
+    return @intCast(mel_index.tracks);
+}
+
+/// Matches the last extracted melody against the loaded index. Returns the
+/// number of ranked candidates (read from `hm_results_ptr`), or -1.
+export fn hm_match() i32 {
+    const e = &(extractor orelse return -1);
+    if (mel_index.tracks == 0) return -1;
+    mel_results = mel_matcher.match(mel_index, e.notes.items, e.contour.items, mel_opts) catch return -1;
+    return @intCast(mel_results.len);
+}
+export fn hm_results_ptr() [*]const mel.Candidate {
+    return mel_results.ptr;
+}
