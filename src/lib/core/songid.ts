@@ -15,6 +15,8 @@ export interface MatchResult {
   queryHashes: number;
   candidates: number;
   matched: number;
+  thirdTrack: number;
+  thirdScore: number;
 }
 
 export interface Spectrogram {
@@ -58,6 +60,9 @@ interface Exports {
   sg_encoded_ptr(): number;
   sg_encoded_free(): void;
   sg_index_load(ptr: number, len: number): number;
+  sg_index_add(ptr: number, len: number): number;
+  sg_index_clear(): void;
+  sg_index_shards(): number;
   sg_index_tracks(): number;
   sg_index_postings(): number;
   sg_index_keys(): number;
@@ -204,15 +209,33 @@ export class SongId {
     return r;
   }
 
-  indexStats(): { tracks: number; keys: number; postings: number } {
-    return { tracks: this.x.sg_index_tracks(), keys: this.x.sg_index_keys(), postings: this.x.sg_index_postings() };
+  /** Adds an encoded index shard (tracks numbered globally). Returns the shard count. */
+  addIndexShard(bytes: Uint8Array): number {
+    const r = this.withBytes(bytes, (ptr) => this.x.sg_index_add(ptr, bytes.byteLength));
+    if (r === -3) throw new Error("songid: index was built with different analysis parameters");
+    if (r === -2) throw new Error("songid: out of memory loading index");
+    if (r < 0) throw new Error("songid: index file is corrupt or truncated");
+    return r;
+  }
+
+  clearIndex(): void {
+    this.x.sg_index_clear();
+  }
+
+  indexStats(): { tracks: number; keys: number; postings: number; shards: number } {
+    return {
+      tracks: this.x.sg_index_tracks(),
+      keys: this.x.sg_index_keys(),
+      postings: this.x.sg_index_postings(),
+      shards: this.x.sg_index_shards(),
+    };
   }
 
   /** Matches the hashes from the last `fingerprint` call against the index. */
   match(): MatchResult | null {
     const ptr = this.x.sg_match();
     if (ptr === 0) return null;
-    const i = new Int32Array(this.buffer(), ptr, 8);
+    const i = new Int32Array(this.buffer(), ptr, 10);
     return {
       track: i[0],
       score: i[1] >>> 0,
@@ -222,6 +245,8 @@ export class SongId {
       queryHashes: i[5] >>> 0,
       candidates: i[6] >>> 0,
       matched: i[7] >>> 0,
+      thirdTrack: i[8],
+      thirdScore: i[9] >>> 0,
     };
   }
 

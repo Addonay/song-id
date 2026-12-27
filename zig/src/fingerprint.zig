@@ -37,11 +37,15 @@ pub const Params = struct {
     /// Density cap: a peak survives only if fewer than `max_in_window` peaks
     /// within `density_window` frames on either side are more prominent.
     /// Unlike fixed blocks, this does not depend on where a clip starts.
+    /// The defaults here are the query side. The index is built sparser
+    /// (fewer peaks, smaller fan-out, set by the index builder), and because
+    /// the index's peaks are a subset of the query's, a dense query still
+    /// produces the index's pairs. See STUDY.md, "Index size".
     density_window: u32 = 11,
-    max_in_window: u32 = 10,
+    max_in_window: u32 = 14,
     /// Pairing: each anchor pairs with up to `fanout` later peaks with
     /// dt in [dt_min, dt_max] frames and |df| <= df_max bins.
-    fanout: u32 = 4,
+    fanout: u32 = 8,
     dt_min: u32 = 1,
     dt_max: u32 = 63,
     df_max: u32 = 96,

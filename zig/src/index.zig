@@ -233,6 +233,8 @@ pub const MatchResult = extern struct {
     candidates: u32 = 0,
     /// Query hashes that agree with the best alignment.
     matched: u32 = 0,
+    third_track: i32 = -1,
+    third_score: u32 = 0,
 };
 
 pub const MatchOptions = struct {
@@ -274,14 +276,24 @@ pub const Matcher = struct {
     /// Scores every (track, offset) pair. `matched_out` receives the indices
     /// of query hashes that agree with the winning alignment.
     pub fn match(self: *Matcher, idx: *const Index, query: []const fp.Hash, opts: MatchOptions, matched_out: *std.ArrayList(u32)) !MatchResult {
+        return self.matchShards(&.{idx}, query, opts, matched_out);
+    }
+
+    /// Like `match`, over several indexes (shards) holding disjoint tracks
+    /// numbered in one global space.
+    pub fn matchShards(self: *Matcher, shards: []const *const Index, query: []const fp.Hash, opts: MatchOptions, matched_out: *std.ArrayList(u32)) !MatchResult {
         const a = self.allocator;
         var res = MatchResult{ .query_hashes = @intCast(query.len) };
         matched_out.clearRetainingCapacity();
 
         var total: usize = 0;
-        for (query) |h| {
-            const ps = idx.lookup(h.key);
-            if (ps.len <= opts.max_postings_per_key) total += ps.len;
+        var nt: u32 = 0;
+        for (shards) |idx| {
+            nt = @max(nt, idx.header.num_tracks);
+            for (query) |h| {
+                const ps = idx.lookup(h.key);
+                if (ps.len <= opts.max_postings_per_key) total += ps.len;
+            }
         }
         res.candidates = @intCast(total);
         if (total == 0) return res;
@@ -306,7 +318,6 @@ pub const Matcher = struct {
         }
         @memset(self.slots_key, empty);
 
-        const nt = idx.header.num_tracks;
         if (self.best_score.len < nt) {
             a.free(self.best_score);
             a.free(self.best_offset);
@@ -317,7 +328,7 @@ pub const Matcher = struct {
         }
         @memset(self.best_score[0..nt], 0);
 
-        for (query) |h| {
+        for (shards) |idx| for (query) |h| {
             const ps = idx.lookup(h.key);
             if (ps.len > opts.max_postings_per_key) continue;
             for (ps) |v| {
@@ -330,7 +341,7 @@ pub const Matcher = struct {
                 }
                 self.slots_count[i] += 1;
             }
-        }
+        };
 
         // Smooth over neighbouring offsets to absorb one-frame jitter.
         for (self.slots_key, 0..) |k, i| {
@@ -344,13 +355,20 @@ pub const Matcher = struct {
         }
         for (self.best_score[0..nt], 0..) |s, t| {
             if (s > res.score) {
+                res.third_score = res.second_score;
+                res.third_track = res.second_track;
                 res.second_score = res.score;
                 res.second_track = res.track;
                 res.score = s;
                 res.track = @intCast(t);
             } else if (s > res.second_score) {
+                res.third_score = res.second_score;
+                res.third_track = res.second_track;
                 res.second_score = s;
                 res.second_track = @intCast(t);
+            } else if (s > res.third_score) {
+                res.third_score = s;
+                res.third_track = @intCast(t);
             }
         }
         if (res.track < 0) return res;
@@ -358,14 +376,16 @@ pub const Matcher = struct {
         res.offset = self.best_offset[best];
 
         for (query, 0..) |h, qi| {
-            const ps = idx.lookup(h.key);
-            if (ps.len > opts.max_postings_per_key) continue;
-            for (ps) |v| {
-                if (postingTrack(v) != best) continue;
-                const off: i32 = @as(i32, @intCast(postingTime(v))) - @as(i32, @intCast(h.t));
-                if (@abs(off - res.offset) <= 1) {
-                    try matched_out.append(a, @intCast(qi));
-                    break;
+            found: for (shards) |idx| {
+                const ps = idx.lookup(h.key);
+                if (ps.len > opts.max_postings_per_key) continue;
+                for (ps) |v| {
+                    if (postingTrack(v) != best) continue;
+                    const off: i32 = @as(i32, @intCast(postingTime(v))) - @as(i32, @intCast(h.t));
+                    if (@abs(off - res.offset) <= 1) {
+                        try matched_out.append(a, @intCast(qi));
+                        break :found;
+                    }
                 }
             }
         }
@@ -442,4 +462,45 @@ test "matcher finds the track and offset" {
     try std.testing.expect(r.score >= 26);
     try std.testing.expect(r.second_score <= 3);
     try std.testing.expect(r.matched >= 26);
+}
+
+test "matching across shards equals matching one index" {
+    const a = std.testing.allocator;
+    var prng = std.Random.DefaultPrng.init(9);
+    const rand = prng.random();
+    var tracks: [6][120]fp.Hash = undefined;
+    for (&tracks) |*tr| {
+        for (tr, 0..) |*h, i| h.* = .{ .key = rand.int(u24), .t = @intCast(i * 3), .a = 0, .b = 0 };
+    }
+    var whole = Builder{ .allocator = a };
+    defer whole.deinit();
+    var s0 = Builder{ .allocator = a };
+    defer s0.deinit();
+    var s1 = Builder{ .allocator = a };
+    defer s1.deinit();
+    for (tracks, 0..) |tr, ti| {
+        _ = try whole.add(@intCast(ti), &tr);
+        _ = try (if (ti < 3) &s0 else &s1).add(@intCast(ti), &tr);
+    }
+    var iw = try whole.finish(testHeader());
+    defer iw.deinit();
+    var x0 = try s0.finish(testHeader());
+    defer x0.deinit();
+    var x1 = try s1.finish(testHeader());
+    defer x1.deinit();
+    var q: [30]fp.Hash = undefined;
+    for (&q, 0..) |*h, i| {
+        h.* = tracks[4][20 + i];
+        h.t -= 60;
+    }
+    var m = Matcher{ .allocator = a };
+    defer m.deinit();
+    var matched: std.ArrayList(u32) = .empty;
+    defer matched.deinit(a);
+    const r1 = try m.match(&iw, &q, .{}, &matched);
+    const r2 = try m.matchShards(&.{ &x0, &x1 }, &q, .{}, &matched);
+    try std.testing.expectEqual(@as(i32, 4), r2.track);
+    try std.testing.expectEqual(r1.score, r2.score);
+    try std.testing.expectEqual(r1.offset, r2.offset);
+    try std.testing.expectEqual(r1.matched, r2.matched);
 }

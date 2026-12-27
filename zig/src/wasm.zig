@@ -13,7 +13,9 @@ var pipeline: ?core.pipeline.Pipeline = null;
 var params: spectrogram.Params = .{};
 var fp_params: fp.Params = .{};
 var resampled: []f32 = &.{};
-var index: ?idx_mod.Index = null;
+/// Loaded index shards. Tracks are numbered globally across shards.
+var shards: std.ArrayList(idx_mod.Index) = .empty;
+var shard_ptrs: std.ArrayList(*const idx_mod.Index) = .empty;
 var builder: ?idx_mod.Builder = null;
 var encoded: []u8 = &.{};
 var matcher: idx_mod.Matcher = .{ .allocator = allocator };
@@ -148,11 +150,11 @@ export fn sg_builder_finish() i32 {
     const built = b.finish(header) catch return -1;
     b.deinit();
     builder = null;
-    if (index) |*old| old.deinit();
-    index = built;
+    clearShards();
+    shards.append(allocator, built) catch return -1;
     allocator.free(encoded);
     encoded = &.{};
-    encoded = index.?.encode(allocator) catch return -1;
+    encoded = shards.items[0].encode(allocator) catch return -1;
     return @intCast(encoded.len);
 }
 
@@ -167,40 +169,71 @@ export fn sg_encoded_free() void {
 
 // ---- loading and matching -----------------------------------------------
 
-/// Loads an encoded index. Returns the track count, or a negative error:
-/// -1 corrupt or truncated, -2 out of memory, -3 parameters differ from
-/// this build's analysis parameters.
-export fn sg_index_load(bytes: [*]const u8, len: usize) i32 {
-    const loaded = idx_mod.Index.decode(allocator, bytes[0..len]) catch |e| return switch (e) {
+fn clearShards() void {
+    for (shards.items) |*sh| sh.deinit();
+    shards.clearRetainingCapacity();
+}
+
+/// Drops every loaded shard.
+export fn sg_index_clear() void {
+    clearShards();
+}
+
+/// Adds an encoded index shard. Returns the number of shards loaded, or a
+/// negative error: -1 corrupt or truncated, -2 out of memory, -3 analysis
+/// parameters differ from this build's.
+export fn sg_index_add(bytes: [*]const u8, len: usize) i32 {
+    var l = idx_mod.Index.decode(allocator, bytes[0..len]) catch |e| return switch (e) {
         error.OutOfMemory => -2,
         else => -1,
     };
-    var l = loaded;
     if (l.header.sample_rate != params.sample_rate or l.header.win != params.win or l.header.hop != params.hop) {
         l.deinit();
         return -3;
     }
-    if (index) |*old| old.deinit();
-    index = l;
-    return @intCast(l.header.num_tracks);
+    shards.append(allocator, l) catch {
+        l.deinit();
+        return -2;
+    };
+    return @intCast(shards.items.len);
 }
 
+/// Replaces all shards with one encoded index. Returns its track count, or
+/// a negative error as for `sg_index_add`.
+export fn sg_index_load(bytes: [*]const u8, len: usize) i32 {
+    clearShards();
+    const r = sg_index_add(bytes, len);
+    if (r < 0) return r;
+    return @intCast(shards.items[0].header.num_tracks);
+}
+
+export fn sg_index_shards() u32 {
+    return @intCast(shards.items.len);
+}
 export fn sg_index_tracks() u32 {
-    return if (index) |i| i.header.num_tracks else 0;
+    var n: u32 = 0;
+    for (shards.items) |sh| n = @max(n, sh.header.num_tracks);
+    return n;
 }
 export fn sg_index_postings() u32 {
-    return if (index) |i| i.header.num_postings else 0;
+    var n: u32 = 0;
+    for (shards.items) |sh| n += sh.header.num_postings;
+    return n;
 }
 export fn sg_index_keys() u32 {
-    return if (index) |i| i.header.num_keys else 0;
+    var n: u32 = 0;
+    for (shards.items) |sh| n += sh.header.num_keys;
+    return n;
 }
 
 /// Matches the current hashes against the active index. Returns a pointer
 /// to a MatchResult, or null if there is no index or matching failed.
 export fn sg_match() ?*const idx_mod.MatchResult {
-    const i = &(index orelse return null);
+    if (shards.items.len == 0) return null;
     const p = &(pipeline orelse return null);
-    result = matcher.match(i, p.hashes, .{ .max_postings_per_key = max_postings }, &matched) catch return null;
+    shard_ptrs.clearRetainingCapacity();
+    for (shards.items) |*sh| shard_ptrs.append(allocator, sh) catch return null;
+    result = matcher.matchShards(shard_ptrs.items, p.hashes, .{ .max_postings_per_key = max_postings }, &matched) catch return null;
     return &result;
 }
 
@@ -218,10 +251,10 @@ var offsets: std.ArrayList(i32) = .empty;
 /// hit by the current hashes: the raw material of the offset histogram.
 /// Returns the count (read from `sg_offsets_ptr`), or -1.
 export fn sg_track_offsets(track: u32) i32 {
-    const i = &(index orelse return -1);
+    if (shards.items.len == 0) return -1;
     const p = &(pipeline orelse return -1);
     offsets.clearRetainingCapacity();
-    for (p.hashes) |h| {
+    for (shards.items) |*i| for (p.hashes) |h| {
         const ps = i.lookup(h.key);
         if (ps.len > max_postings) continue;
         for (ps) |v| {
@@ -229,7 +262,7 @@ export fn sg_track_offsets(track: u32) i32 {
             const off = @as(i32, @intCast(idx_mod.postingTime(v))) - @as(i32, @intCast(h.t));
             offsets.append(allocator, off) catch return -1;
         }
-    }
+    };
     return @intCast(offsets.items.len);
 }
 
