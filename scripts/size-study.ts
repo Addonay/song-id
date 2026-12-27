@@ -27,7 +27,9 @@ const { values: args } = parseArgs({
 });
 
 type P = { maxInWindow: number; fanout: number };
-const SETTINGS: { name: string; index: P; query: P }[] = [
+const SETTINGS: { name: string; index: P; query: P; fmin?: number }[] = [
+  { name: "idx 6/2, q 14/8, from 150 Hz", index: { maxInWindow: 6, fanout: 2 }, query: { maxInWindow: 14, fanout: 8 }, fmin: 14 },
+  { name: "idx 6/2, q 14/8, from 260 Hz", index: { maxInWindow: 6, fanout: 2 }, query: { maxInWindow: 14, fanout: 8 }, fmin: 24 },
   { name: "current 10/4", index: { maxInWindow: 10, fanout: 4 }, query: { maxInWindow: 10, fanout: 4 } },
   { name: "8/3", index: { maxInWindow: 8, fanout: 3 }, query: { maxInWindow: 8, fanout: 3 } },
   { name: "idx 8/3, q 14/8", index: { maxInWindow: 8, fanout: 3 }, query: { maxInWindow: 14, fanout: 8 } },
@@ -73,6 +75,7 @@ const rows = [];
 for (const setting of SETTINGS) {
   if (args.only && !setting.name.includes(args.only)) continue;
   const s = await SongId.load(wasm);
+  s.setMinBin(setting.fmin ?? 4);
   s.setFingerprintParams(setting.index);
   s.builderReset();
   let hashes = 0, seconds = 0;
@@ -123,4 +126,4 @@ for (const setting of SETTINGS) {
   rows.push(row);
 }
 await mkdir("study", { recursive: true });
-await writeFile("study/size.json", JSON.stringify({ tracks: nT, queries: Number(args.queries), negatives: negs.length, rows }, null, 2) + "\n");
+await writeFile(args.only ? `study/size-${args.only.replace(/\W+/g, "-")}.json` : "study/size.json", JSON.stringify({ tracks: nT, queries: Number(args.queries), negatives: negs.length, rows }, null, 2) + "\n");

@@ -47,7 +47,7 @@ const second = r.secondTrack >= 0 ? s.trackOffsets(r.secondTrack) : new Int32Arr
 const W = 960, H = 540, FPS = 15;
 const img = new Uint8Array(W * H * 3);
 type RGB = [number, number, number];
-const BG: RGB = [7, 7, 13], PANEL: RGB = [16, 16, 26], ACCENT: RGB = [94, 234, 212], GREY: RGB = [150, 150, 175];
+const BG: RGB = [7, 7, 13], PANEL: RGB = [16, 16, 26], ACCENT: RGB = [127, 149, 255], GREY: RGB = [150, 150, 175];
 function px(x: number, y: number, c: RGB, a = 1) {
   x |= 0; y |= 0;
   if (x < 0 || y < 0 || x >= W || y >= H) return;
@@ -152,16 +152,16 @@ const esc = (t: string) => t.replace(/\\/g, "\\\\").replace(/'/g, "\u2019").repl
 const T1 = phases.listen, T2 = T1 + phases.pairs, T3 = T2 + phases.match;
 const secs = (x.length / sr).toFixed(0);
 const text = [
-  { t: "song-id", x: 40, y: 26, size: 28, f: bold, c: "white" },
-  { t: `${secs} s excerpt with pink noise at ${args.snr} dB SNR, frames deliberately misaligned`, x: 175, y: 36, size: 15, f: font, c: "0x9a9ab0" },
+  { t: "humm", x: 40, y: 26, size: 28, f: bold, c: "white" },
+  { t: `${secs} s excerpt with pink noise at ${args.snr} dB SNR, frames deliberately misaligned`, x: 130, y: 36, size: 15, f: font, c: "0x9a9ab0" },
   { t: "Listening: spectrogram and constellation peaks", x: 40, y: 400, size: 17, f: font, c: "white", from: 0, to: T1 },
   { t: `Pairing peaks into ${hashes.count} hashes (4 sub-hop passes)`, x: 40, y: 400, size: 17, f: font, c: "white", from: T1, to: T2 },
   { t: "Looking up hashes and voting on time offsets", x: 40, y: 400, size: 17, f: font, c: "white", from: T2, to: T3 },
-  { t: info.title.slice(0, 34), x: 40, y: 396, size: 26, f: bold, c: "0x5eead4", from: T3, to: total + 1 },
+  { t: info.title.slice(0, 34), x: 40, y: 396, size: 26, f: bold, c: "0x7f95ff", from: T3, to: total + 1 },
   { t: info.artist.slice(0, 40), x: 40, y: 432, size: 18, f: font, c: "white", from: T3, to: total + 1 },
   { t: `${r.score} hashes agree at one offset, runner-up ${r.secondScore}`, x: 40, y: 466, size: 15, f: font, c: "0x9a9ab0", from: T3, to: total + 1 },
   { t: `${info.licence} via the Free Music Archive`, x: 40, y: 490, size: 13, f: font, c: "0x9a9ab0", from: T3, to: total + 1 },
-  { t: "offset votes: match (teal) vs runner-up (grey)", x: 500, y: 520, size: 12, f: font, c: "0x9a9ab0", from: T2, to: total + 1 },
+  { t: "offset votes: match (blue) vs runner-up (grey)", x: 500, y: 520, size: 12, f: font, c: "0x9a9ab0", from: T2, to: total + 1 },
 ];
 const draw = text
   .map((d) => {

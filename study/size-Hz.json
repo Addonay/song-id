@@ -1,0 +1,67 @@
+{
+  "tracks": 1000,
+  "queries": 200,
+  "negatives": 600,
+  "rows": [
+    {
+      "name": "idx 6/2, q 14/8, from 150 Hz",
+      "index": {
+        "maxInWindow": 6,
+        "fanout": 2
+      },
+      "query": {
+        "maxInWindow": 14,
+        "fanout": 8
+      },
+      "hashesPerSecond": 11.1,
+      "mbFor4000": 5.45,
+      "gzipMbFor4000": 4.35,
+      "minScore": 6,
+      "msPerQuery": 23.4,
+      "accepted": {
+        "clean": 1,
+        "pink 5 dB": 0.95,
+        "pink 0 dB": 0.82,
+        "pink -5 dB": 0.585,
+        "phone 5 dB": 0.97
+      },
+      "top1": {
+        "clean": 1,
+        "pink 5 dB": 0.99,
+        "pink 0 dB": 0.965,
+        "pink -5 dB": 0.81,
+        "phone 5 dB": 0.99
+      }
+    },
+    {
+      "name": "idx 6/2, q 14/8, from 260 Hz",
+      "index": {
+        "maxInWindow": 6,
+        "fanout": 2
+      },
+      "query": {
+        "maxInWindow": 14,
+        "fanout": 8
+      },
+      "hashesPerSecond": 11,
+      "mbFor4000": 5.45,
+      "gzipMbFor4000": 4.35,
+      "minScore": 6,
+      "msPerQuery": 23.3,
+      "accepted": {
+        "clean": 1,
+        "pink 5 dB": 0.92,
+        "pink 0 dB": 0.8,
+        "pink -5 dB": 0.585,
+        "phone 5 dB": 0.955
+      },
+      "top1": {
+        "clean": 1,
+        "pink 5 dB": 0.98,
+        "pink 0 dB": 0.935,
+        "pink -5 dB": 0.79,
+        "phone 5 dB": 0.99
+      }
+    }
+  ]
+}

@@ -278,6 +278,11 @@
 <svelte:head>
   <title>humm · what's that song?</title>
   <meta name="description" content="humm names a song from a few seconds of audio. Fingerprinting and search run in your browser, in Zig compiled to WebAssembly." />
+  <link rel="canonical" href="https://humm-addo.vercel.app/" />
+  <meta property="og:title" content="humm · what's that song?" />
+  <meta property="og:description" content="Song recognition that runs entirely in your browser: peak-pair fingerprints in Zig and WebAssembly, 4,000 Creative Commons songs." />
+  <meta property="og:url" content="https://humm-addo.vercel.app/" />
+  <meta property="og:type" content="website" />
 </svelte:head>
 
 <div class="app">

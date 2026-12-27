@@ -7,12 +7,13 @@
 // excerpts of a disjoint set: the fma_small tracks whose licence kept them
 // out of the index. They are only analysed locally, never indexed or
 // redistributed. Hits on a track by the same artist are counted apart, as
-// in the study. Adds a "validation" section to study/results.json.
+// in the study. Writes study/validation.json with every query's score, so
+// the rule can be re-applied, and the rule from study/results.json applied.
 
 import { readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { SongId, isConfident } from "../src/lib/core/songid.ts";
+import { SongId } from "../src/lib/core/songid.ts";
 import { mulberry32 } from "../src/lib/core/synth.ts";
 import { decodeAudio, mapLimit } from "./lib/audio.ts";
 import { audioPath, eligibleTracks } from "./lib/fma.ts";
@@ -23,8 +24,6 @@ const { values: args } = parseArgs({
   options: { fma: { type: "string", default: "data/fma" }, limit: { type: "string", default: "100000" } },
 });
 
-const results = JSON.parse(await readFile("study/results.json", "utf8"));
-const rule = { minScore: results.rule.minScore, minRatio: results.rule.minRatio };
 const s = await SongId.load(await readFile("static/songid.wasm"));
 await loadShards(s);
 const tracks = await readTracks();
@@ -33,8 +32,7 @@ const { licenceExcluded } = await eligibleTracks(args.fma!);
 const pool = licenceExcluded.filter((t) => existsSync(audioPath(args.fma!, t.id))).slice(0, Number(args.limit));
 console.log(`${pool.length} tracks excluded by licence, used as unseen audio`);
 const rand = mulberry32(11);
-let queries = 0, accepted = 0, sameArtist = 0, sameArtistAccepted = 0;
-const hits: { id: number; len: number; cond: string; score: number; second: number }[] = [];
+const raw: { id: number; len: number; cond: string; score: number; second: number; track: number; sameArtist: boolean }[] = [];
 for (let b = 0; b < pool.length; b += 32) {
   const batch = pool.slice(b, b + 32);
   const pcms = await mapLimit(batch, 4, (t) => decodeAudio(audioPath(args.fma!, t.id), sr).catch(() => null));
@@ -49,21 +47,11 @@ for (let b = 0; b < pool.length; b += 32) {
         s.fingerprint(x, 4);
         const r = s.match()!;
         const same = r.track >= 0 && tracks[r.track].artist.toLowerCase().trim() === batch[j].artist.toLowerCase().trim();
-        const ok = isConfident(r, rule);
-        if (same) {
-          sameArtist++;
-          if (ok) sameArtistAccepted++;
-          continue;
-        }
-        queries++;
-        if (ok) {
-          accepted++;
-          hits.push({ id: batch[j].id, len, cond, score: r.score, second: r.secondScore });
-        }
+        raw.push({ id: batch[j].id, len, cond, score: r.score, second: r.secondScore, track: r.track, sameArtist: same });
       }
     }
   });
-  process.stdout.write(`\r${Math.min(b + 32, pool.length)}/${pool.length}, ${queries} queries, ${accepted} accepted`);
+  process.stdout.write(`\r${Math.min(b + 32, pool.length)}/${pool.length}, ${raw.length} queries`);
 }
 process.stdout.write("\n");
 // 95% upper bound on the false-positive rate (exact binomial; "rule of
@@ -82,15 +70,24 @@ function upper95(k: number, n: number): number {
   }
   return hi;
 }
-results.validation = {
+// Apply the rule the study picked (read now, in case the study finished
+// while this ran).
+const results = JSON.parse(await readFile("study/results.json", "utf8"));
+const rule = { minScore: results.rule.minScore, minRatio: results.rule.minRatio };
+const ok = (q: (typeof raw)[number]) => q.score >= rule.minScore && q.score >= rule.minRatio * Math.max(1, q.second);
+const unrelated = raw.filter((q) => !q.sameArtist);
+const accepted = unrelated.filter(ok);
+const validation = {
+  rule,
   tracks: pool.length,
-  queries,
-  accepted,
-  falsePositiveRate: accepted / queries,
-  falsePositiveRateUpper95: upper95(accepted, queries),
-  sameArtistQueries: sameArtist,
-  sameArtistAccepted,
-  hits,
+  queries: unrelated.length,
+  accepted: accepted.length,
+  falsePositiveRate: accepted.length / unrelated.length,
+  falsePositiveRateUpper95: upper95(accepted.length, unrelated.length),
+  sameArtistQueries: raw.length - unrelated.length,
+  sameArtistAccepted: raw.filter((q) => q.sameArtist && ok(q)).length,
+  hits: accepted.map((q) => ({ ...q, matched: tracks[q.track] ? { id: (tracks[q.track] as { id?: number }).id, title: (tracks[q.track] as { title?: string }).title, artist: tracks[q.track].artist } : null })),
 };
-await writeFile("study/results.json", JSON.stringify(results, null, 2) + "\n");
-console.log(results.validation);
+await writeFile("study/validation.json", JSON.stringify({ ...validation, raw }) + "\n");
+console.log({ ...validation, hits: validation.hits.length });
+console.log(validation.hits);
