@@ -1,0 +1,27 @@
+{
+  "name": "song-id",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Song recognition from scratch in the browser: peak-pair audio fingerprints with the FFT and matcher in Zig compiled to WebAssembly.",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "build:wasm": "zig build",
+    "dev": "vite web",
+    "build": "zig build && vite build web",
+    "preview": "vite preview web",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test 'test/**/*.test.ts'",
+    "test:zig": "zig build test --summary all",
+    "index:fma": "node scripts/build-fma-index.ts",
+    "study": "node scripts/study.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.8"
+  }
+}
