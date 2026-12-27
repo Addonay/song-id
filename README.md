@@ -4,6 +4,8 @@ Song recognition from scratch, in the browser. Play a song near your laptop and 
 
 It is a from-scratch implementation of the spectrogram peak-pair fingerprints in Avery Wang's 2003 Shazam paper, with an index of 4,000 Creative Commons tracks from the Free Music Archive and a [published accuracy-versus-noise study](STUDY.md).
 
+**Try it: [song-id-alpha.vercel.app](https://song-id-alpha.vercel.app)** (Chrome, Firefox or Safari; the 15 MB index downloads once and is kept in the browser)
+
 [![CI](https://github.com/Addonay/song-id/actions/workflows/ci.yml/badge.svg)](https://github.com/Addonay/song-id/actions/workflows/ci.yml)
 
 ![An 8-second excerpt with pink noise at 5 dB SNR being recognised: spectrogram, constellation peaks, matched peak pairs and the offset histogram](docs/demo.gif)
@@ -65,7 +67,8 @@ npm run test:zig     # Zig unit tests (FFT vs naive DFT, peaks, index round-trip
 npm run build:wasm   # zig build -> web/public/songid.wasm
 npm test             # end-to-end tests through the WASM module in Node
 npm run dev          # the page at http://localhost:5173 (microphone needs localhost or HTTPS)
-npm run build        # static site in web/dist/
+npm run build        # Zig build, then the static site in web/dist/
+npm run build:web    # the site only, from the committed songid.wasm (what Vercel runs)
 ```
 
 The built `songid.wasm` and the index are committed, so the site builds without Zig or the dataset. CI rebuilds the module and fails if the committed copy differs.
