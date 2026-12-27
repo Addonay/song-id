@@ -39,6 +39,8 @@ With 10-second clips, pink noise at 5 dB is 94.2%. In 31,200 noisy queries humm 
 
 Tap **Hum a tune** and hum or sing 10 to 15 seconds of the melody, in any key and at any tempo. humm extracts the pitch of your hum (live, as a line on the screen), and matches it against the melodies of the songs: a note-interval alignment over all 4,000, then a contour alignment over tempo scales for the best 20. The 0.77 MB melody index downloads only when you first hum.
 
+![A hummed sample found, with the hum drawn over the song's melody](docs/humm-hum.png)
+
 With simulated hums of 10 seconds, the right song comes first 77% of the time (89% for 15 seconds) in about 100 ms. Those hums are built from the melody humm itself extracts from each song, so they don't test whether it hears the melody a person would hum; real hums are the next test. [HUMMING.md](HUMMING.md) has the method, the numbers and their limits.
 
 ## How it works
