@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>song-id: song recognition in your browser</title>
+    <meta name="description" content="Recognises a song from a few seconds of audio. Spectrogram, fingerprints and search run in your browser, in Zig compiled to WebAssembly." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%230b0b14'/><circle cx='9' cy='20' r='2.4' fill='%235eead4'/><circle cx='16' cy='10' r='2.4' fill='%235eead4'/><circle cx='23' cy='17' r='2.4' fill='%235eead4'/><path d='M9 20L16 10L23 17' stroke='%235eead4' stroke-width='1.6' fill='none'/></svg>" />
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>song-id</h1>
+      <p class="lede">
+        Recognises a song from a few seconds of audio. The spectrogram, the fingerprints and the search all run on this page, in
+        Zig compiled to WebAssembly. No audio leaves your device.
+      </p>
+      <p id="index-status" class="status" role="status">Loading the fingerprint engine…</p>
+      <div id="index-progress" class="progress" hidden><div></div></div>
+    </header>
+
+    <main>
+      <section class="panel controls">
+        <button id="listen" class="primary" disabled>
+          <span class="dot"></span><span class="label">Listen</span>
+        </button>
+        <div class="meter" aria-hidden="true"><div id="level"></div></div>
+        <p id="live-status" class="status" role="status">Play one of the indexed songs near your microphone, then press Listen.</p>
+
+        <details class="alt">
+          <summary>No speaker nearby? Try a sample or a file</summary>
+          <div class="row">
+            <label>Sample
+              <select id="sample"></select>
+            </label>
+            <label>Noise
+              <input id="snr" type="range" min="-10" max="25" step="5" value="5" />
+              <output id="snr-out">5 dB SNR</output>
+            </label>
+            <label class="check"><input id="play" type="checkbox" /> Play it</label>
+            <button id="run-sample" disabled>Identify sample</button>
+          </div>
+          <div class="row">
+            <label class="file">Audio file <input id="file" type="file" accept="audio/*" disabled /></label>
+          </div>
+          <p class="hint">The index holds the 30-second clips from the Free Music Archive's small set, so a recording has to overlap that part of the song.</p>
+        </details>
+      </section>
+
+      <section class="panel">
+        <h2>Fingerprint</h2>
+        <canvas id="spec" class="spec" aria-label="Spectrogram of the audio, with constellation peaks as dots and matched peak pairs as lines"></canvas>
+        <p class="caption">
+          Spectrogram up to 5 kHz. Dots are constellation peaks; teal lines are anchor–target pairs whose hashes match the song
+          at one consistent time offset.
+        </p>
+      </section>
+
+      <section id="result" class="panel result" hidden>
+        <div class="match">
+          <p class="kicker">Match</p>
+          <h2 id="r-title"></h2>
+          <p id="r-artist" class="artist"></p>
+          <p id="r-meta" class="meta"></p>
+          <p id="r-stats" class="stats"></p>
+        </div>
+        <div class="hist">
+          <canvas id="hist" aria-label="Histogram of time offsets for the best and second-best tracks"></canvas>
+          <p class="caption">
+            Every hash hit votes for a time offset. The matched song (teal) piles its votes on one offset; the runner-up (grey) is
+            scattered.
+          </p>
+        </div>
+      </section>
+
+      <section class="panel how">
+        <h2>How it works</h2>
+        <ol>
+          <li><strong>Spectrogram.</strong> Audio is resampled to 11,025 Hz and cut into 93 ms Hann windows every 46 ms. A real FFT (n real samples through an n/2 complex FFT) gives the power in 512 frequency bins.</li>
+          <li><strong>Constellation.</strong> A point is kept if it is the loudest in its neighbourhood (±130 Hz, ±230 ms), stands 6 dB above its frame, and is among the 14 most prominent within ±0.5 s. What survives is a sparse map of peaks that noise and EQ rarely move.</li>
+          <li><strong>Hashes.</strong> Each peak is paired with up to five later peaks within 2.9 s. A pair becomes a 24-bit hash from both frequencies and the time between them, stored with the anchor's time. This is the scheme from Avery Wang's 2003 Shazam paper.</li>
+          <li><strong>Search.</strong> The index maps each hash to the tracks and times where it occurs. For every hit, the matcher computes track time minus clip time. Random hits spread out; a true match piles up at one offset. The tallest pile wins.</li>
+        </ol>
+        <p id="index-facts" class="caption"></p>
+        <p class="caption"><a href="https://github.com/Addonay/song-id">Source, tests and the accuracy-versus-noise study on GitHub</a>.</p>
+      </section>
+    </main>
+
+    <footer>
+      <p>
+        Indexed audio: tracks from the <a href="https://github.com/mdeff/fma">Free Music Archive dataset</a> (Defferrard et al., 2017)
+        released under Creative Commons licences without "No Derivatives" terms, or into the public domain. Each match shows the
+        track's own licence. The index stores fingerprints, titles and artist names, not audio.
+      </p>
+    </footer>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
