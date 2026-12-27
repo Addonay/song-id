@@ -66,6 +66,7 @@
   let humResult = $state<HumAnalysis | null>(null);
   let humMatchView = $state(false);
   let humTimer = 0;
+  let humSample = $state("");
 
   let mic: MicCapture | null = null;
   let timer = 0;
@@ -262,6 +263,7 @@
 
   async function startHumming() {
     error = "";
+    humSample = "";
     humResult = null;
     void ensureMelody().catch(() => {});
     try {
@@ -344,6 +346,7 @@
         searchProgress = 0.2;
         await ensureMelody();
       }
+      humSample = smp.title;
       let x = engine.hummedSample(smp.track);
       if (!x.length) throw new Error("no melody stored for this song");
       if (snr < 25) x = addNoise(x, pinkNoise(x.length, (Math.random() * 1e9) | 0), snr);
@@ -443,6 +446,7 @@
       <section class="screen found">
         {#if humResult.confident && top}
           <p class="kicker"><Icon name="hum" size={16} /> Sounds like</p>
+          {#if humSample}<p class="meta note">You searched with a computer-hummed sample of “{humSample}”.</p>{/if}
           <Artwork seed={top.info.id} size={200} />
           <h2 class="title">{top.info.title || "Untitled"}</h2>
           <p class="artist">{top.info.artist}</p>
@@ -468,6 +472,7 @@
         {:else if top}
           <h1>Best guesses</h1>
           <p class="sub">Not a clear match. Humming search is new, so the song may be one of these, or not in humm at all.</p>
+          {#if humSample}<p class="meta note">You searched with a computer-hummed sample of “{humSample}”.</p>{/if}
           <ul class="list">
             {#each humResult.guesses as g, i}
               <li>
@@ -637,6 +642,7 @@
   .legend i { display: inline-block; width: 16px; height: 4px; border-radius: 4px; }
   .legend i.q { background: var(--accent); }
   .legend i.r { background: #c9cede; height: 6px; margin-left: 10px; }
+  .note { margin: -12px 0 18px; }
   .others { color: var(--muted); font-size: 14px; font-weight: 600; margin: 26px 0 0; }
   .list.small li { padding: 10px 0; }
   .list.small strong { font-size: 16px; }

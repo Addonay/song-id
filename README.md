@@ -2,7 +2,7 @@
 
 humm names a song from a few seconds of audio. Play a song near your laptop or phone and it answers on the page: the spectrogram, the fingerprints and the search all run in your browser, in Zig compiled to WebAssembly. No audio leaves your device.
 
-It is a from-scratch implementation of the spectrogram peak-pair fingerprints in Avery Wang's 2003 Shazam paper, with an index of 4,000 Creative Commons songs from the Free Music Archive, squeezed into 4.4 MB, and a [published accuracy study](STUDY.md).
+It is a from-scratch implementation of the spectrogram peak-pair fingerprints in Avery Wang's 2003 Shazam paper, with an index of 4,000 Creative Commons songs from the Free Music Archive, squeezed into 4.4 MB, and a [published accuracy study](STUDY.md). It can also search by a hummed tune, in beta, with a separate melody engine ([HUMMING.md](HUMMING.md)).
 
 **Try it: [humm-addo.vercel.app](https://humm-addo.vercel.app)**
 
@@ -34,6 +34,12 @@ With 10-second clips, pink noise at 5 dB is 94.2%. In 31,200 noisy queries humm 
 - **The index downloads in the background**, in four gzip shards of about 1.1 MB, with a progress toast. Search works as soon as the first shard is in, and everything is kept in IndexedDB, so later visits download nothing.
 - **4.4 MB instead of 15 MB.** The index stores only the 6 most prominent peaks per second-wide window, each paired with 2 later peaks: 11 hashes per second of audio. Queries extract 14 peaks per window with fan-out 8. Because the index's peaks are a subset of the query's, a dense query still produces the index's pairs; it just carries extra hashes that miss. The trade-off at each size is in [STUDY.md](STUDY.md#index-size).
 - **Matching** takes about 26 ms for 5 seconds of audio, fingerprinting included.
+
+## Humming (beta)
+
+Tap **Hum a tune** and hum or sing 10 to 15 seconds of the melody, in any key and at any tempo. humm extracts the pitch of your hum (live, as a line on the screen), and matches it against the melodies of the songs: a note-interval alignment over all 4,000, then a contour alignment over tempo scales for the best 20. The 0.77 MB melody index downloads only when you first hum.
+
+With simulated hums of 10 seconds, the right song comes first 77% of the time (89% for 15 seconds) in about 100 ms. Those hums are built from the melody humm itself extracts from each song, so they don't test whether it hears the melody a person would hum; real hums are the next test. [HUMMING.md](HUMMING.md) has the method, the numbers and their limits.
 
 ## How it works
 
@@ -93,25 +99,27 @@ npm run index:fma                                       # about 30 minutes, most
 npm run study                                           # about 25 minutes
 node scripts/size-study.ts                              # index size against accuracy
 node scripts/validate-negatives.ts --limit 1000         # out-of-sample false-match check
+node scripts/build-melody-index.ts && node scripts/hum-study.ts   # melody index and humming study
 node scripts/make-samples.ts && node scripts/render-demo.ts
 ```
 
 ## Layout
 
 ```
-zig/src/          fft, spectrogram, resample, fingerprint, index (and matcher), pipeline, wasm exports
+zig/src/          fft, spectrogram, resample, fingerprint, index (and matcher), pipeline, melody
+                  (pitch tracking and humming search), wasm exports
 src/routes/       the humm page (Svelte 5)
 src/lib/          engine.ts (WASM + shards), store.ts (background download, IndexedDB), capture.ts
                   (AudioWorklet), view.ts (canvas), components/, core/songid.ts (WASM wrapper)
-static/           songid.wasm, data/ (index shards, track list, manifest), samples/, fonts/
-scripts/          index builder, study, size sweep, validation, samples, demo animation
-study/            results.json, size.json, density.json and the charts
+static/           songid.wasm, data/ (index shards, melody index, track list, manifest), samples/, fonts/
+scripts/          index builders, studies (accuracy, size, humming), validation, samples, demo
+study/            results.json, size.json, humming.json, density.json and the charts
 test/             Node tests through the WASM module
 ```
 
 ## Limits
 
-- humm recognises recordings, not humming or singing; melody search is planned as a separate engine.
+- Humming search is in beta and untested with real hums; it depends on extracting the melody from a full mix, which fails when the lead is quieter than the band.
 - Only the indexed 30-second clip of each song can be recognised.
 - Not robust to pitch or speed changes, by design of the hash.
 - The study uses additive noise and a simple phone model; reverberation isn't measured yet.
@@ -120,6 +128,7 @@ test/             Node tests through the WASM module
 ## References
 
 - Avery Li-Chun Wang, "An Industrial-Strength Audio Search Algorithm", ISMIR 2003.
+- Justin Salamon, Emilia Gómez, "Melody Extraction from Polyphonic Music Signals using Pitch Contour Characteristics", IEEE TASLP, 2012.
 - Michaël Defferrard, Kirell Benzi, Pierre Vandergheynst, Xavier Bresson, "FMA: A Dataset for Music Analysis", ISMIR 2017.
 - Marcel van Herk, "A fast algorithm for local minimum and maximum filters on rectangular and octagonal kernels", Pattern Recognition Letters, 1992.
 
