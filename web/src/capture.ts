@@ -1,10 +1,24 @@
 // Microphone capture through an AudioWorklet, kept as a rolling buffer.
 
+// Batches the 128-sample render quanta into ~2048-sample messages.
 const workletSource = `
 class Tap extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.buf = new Float32Array(2048);
+    this.n = 0;
+  }
   process(inputs) {
     const ch = inputs[0] && inputs[0][0];
-    if (ch) this.port.postMessage(ch.slice(0));
+    if (ch) {
+      for (let i = 0; i < ch.length; i++) {
+        this.buf[this.n++] = ch[i];
+        if (this.n === this.buf.length) {
+          this.port.postMessage(this.buf.slice(0));
+          this.n = 0;
+        }
+      }
+    }
     return true;
   }
 }
@@ -43,8 +57,12 @@ export class MicCapture {
       URL.revokeObjectURL(url);
     }
     const src = ctx.createMediaStreamSource(media);
-    const node = new AudioWorkletNode(ctx, "songid-tap", { numberOfInputs: 1, numberOfOutputs: 0 });
-    src.connect(node);
+    const node = new AudioWorkletNode(ctx, "songid-tap", { numberOfInputs: 1, numberOfOutputs: 1 });
+    // Route through a muted gain to the destination so every browser keeps
+    // pulling audio through the worklet, without playing the mic back.
+    const mute = ctx.createGain();
+    mute.gain.value = 0;
+    src.connect(node).connect(mute).connect(ctx.destination);
     if (ctx.state === "suspended") await ctx.resume();
     return new MicCapture(ctx, media, node, maxSeconds);
   }
