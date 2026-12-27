@@ -24,8 +24,10 @@ pub const Hash = extern struct {
 };
 
 pub const Params = struct {
-    /// Lowest and highest (exclusive) frequency bins considered.
-    fmin: u32 = 4,
+    /// Lowest and highest (exclusive) frequency bins considered: about
+    /// 150 Hz to 5.2 kHz. Phone and laptop speakers barely reproduce the
+    /// bass below that, and a sparse index otherwise spends its few peaks there.
+    fmin: u32 = 14,
     fmax: u32 = 480,
     /// Neighbourhood half-sizes for the local-maximum test.
     nf: u32 = 12,

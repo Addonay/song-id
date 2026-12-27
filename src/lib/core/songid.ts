@@ -44,6 +44,7 @@ interface Exports {
   sg_bins(): number;
   sg_set_fp_params(maxInWindow: number, fanout: number, minProminence: number, dtMax: number): void;
   sg_set_max_postings(n: number): void;
+  sg_set_fmin(bin: number): void;
   sg_resample(ptr: number, n: number, inRate: number): number;
   sg_resampled_ptr(): number;
   sg_fingerprint(ptr: number, n: number, shifts: number): number;
@@ -133,6 +134,11 @@ export class SongId {
 
   setFingerprintParams(p: { maxInWindow?: number; fanout?: number; minProminence?: number; dtMax?: number }): void {
     this.x.sg_set_fp_params(p.maxInWindow ?? 0, p.fanout ?? 0, p.minProminence ?? 0, p.dtMax ?? 0);
+  }
+
+  /** Lowest frequency bin a peak may sit in (10.8 Hz per bin). */
+  setMinBin(bin: number): void {
+    this.x.sg_set_fmin(bin);
   }
 
   setMaxPostingsPerKey(n: number): void {

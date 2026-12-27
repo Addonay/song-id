@@ -64,6 +64,12 @@ export fn sg_set_fp_params(max_in_window: u32, fanout: u32, min_prominence_db: f
     if (pipeline) |*p| p.fp_params = fp_params;
 }
 
+/// Sets the lowest frequency bin a peak may sit in (study use).
+export fn sg_set_fmin(bin: u32) void {
+    fp_params.fmin = @max(1, @min(bin, 200));
+    if (pipeline) |*p| p.fp_params = fp_params;
+}
+
 export fn sg_set_max_postings(n: u32) void {
     max_postings = n;
 }
