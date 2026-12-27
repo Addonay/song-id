@@ -66,13 +66,26 @@ pub const Workspace = struct {
     allocator: std.mem.Allocator,
     tmp: []f32 = &.{},
     mx: []f32 = &.{},
-    cand: []Peak = &.{},
+    line_g: []f32 = &.{},
+    line_h: []f32 = &.{},
+    line_in: []f32 = &.{},
 
     pub fn deinit(self: *Workspace) void {
         self.allocator.free(self.tmp);
         self.allocator.free(self.mx);
-        self.allocator.free(self.cand);
+        self.allocator.free(self.line_g);
+        self.allocator.free(self.line_h);
+        self.allocator.free(self.line_in);
         self.* = undefined;
+    }
+
+    fn ensureLine(self: *Workspace, n: usize) !void {
+        if (self.line_g.len >= n) return;
+        for ([_]*[]f32{ &self.line_g, &self.line_h, &self.line_in }) |buf| {
+            self.allocator.free(buf.*);
+            buf.* = &.{};
+            buf.* = try self.allocator.alloc(f32, n);
+        }
     }
 
     fn ensure(self: *Workspace, cells: usize) !void {
@@ -86,6 +99,58 @@ pub const Workspace = struct {
         }
     }
 };
+
+/// out[i * stride] = max(in[j * stride]) for |j - i| <= r, j in [0, n).
+/// van Herk/Gil-Werman: block-wise prefix and suffix maxima, so each output
+/// costs two lookups whatever the window size.
+fn slidingMax(in: []const f32, stride: usize, out: []f32, n: usize, r: u32, ws: *Workspace) void {
+    const w: usize = 2 * @as(usize, r) + 1;
+    const pad: usize = r;
+    const len = n + 2 * pad;
+    const x = ws.line_in[0..len];
+    const g = ws.line_g[0..len];
+    const h = ws.line_h[0..len];
+    const ninf = -std.math.inf(f32);
+    @memset(x[0..pad], ninf);
+    @memset(x[pad + n ..], ninf);
+    for (0..n) |i| x[pad + i] = in[i * stride];
+    // g: running max from the start of each block; h: from the end.
+    var i: usize = 0;
+    while (i < len) : (i += 1) {
+        g[i] = if (i % w == 0) x[i] else @max(g[i - 1], x[i]);
+    }
+    var j: usize = len;
+    while (j > 0) {
+        j -= 1;
+        h[j] = if (j == len - 1 or (j + 1) % w == 0) x[j] else @max(h[j + 1], x[j]);
+    }
+    // Window [k, k + w - 1] in padded coordinates gives output k.
+    for (0..n) |k| out[k * stride] = @max(h[k], g[k + w - 1]);
+}
+
+test "sliding max matches brute force" {
+    const a = std.testing.allocator;
+    var ws = Workspace{ .allocator = a };
+    defer ws.deinit();
+    var prng = std.Random.DefaultPrng.init(3);
+    const rand = prng.random();
+    for ([_]usize{ 1, 2, 7, 50, 513 }) |n| {
+        for ([_]u32{ 0, 1, 5, 12 }) |r| {
+            const x = try a.alloc(f32, n);
+            defer a.free(x);
+            const y = try a.alloc(f32, n);
+            defer a.free(y);
+            for (x) |*v| v.* = rand.float(f32);
+            try ws.ensureLine(n + 2 * r + 1);
+            slidingMax(x, 1, y, n, r, &ws);
+            for (0..n) |k| {
+                var m: f32 = -std.math.inf(f32);
+                for ((k -| r)..@min(n, k + r + 1)) |q| m = @max(m, x[q]);
+                try std.testing.expectEqual(m, y[k]);
+            }
+        }
+    }
+}
 
 fn byTimeThenFreq(_: void, x: Peak, y: Peak) bool {
     return if (x.t != y.t) x.t < y.t else x.f < y.f;
@@ -101,25 +166,14 @@ pub fn findPeaks(ws: *Workspace, spec: []const f32, frames: usize, bins: usize, 
     const mx = ws.mx[0 .. frames * bins];
     const fmax = @min(p.fmax, @as(u32, @intCast(bins)));
 
-    // Separable max filter: along frequency, then along time.
+    // Separable max filter: along frequency, then along time, each in
+    // O(n) with the van Herk/Gil-Werman algorithm.
+    try ws.ensureLine(@max(frames, bins) + 2 * @max(p.nf, p.nt) + 1);
     for (0..frames) |t| {
-        const row = spec[t * bins .. (t + 1) * bins];
-        for (0..bins) |f| {
-            const lo = f -| p.nf;
-            const hi = @min(bins, f + p.nf + 1);
-            var m: f32 = -std.math.inf(f32);
-            for (row[lo..hi]) |v| m = @max(m, v);
-            tmp[t * bins + f] = m;
-        }
+        slidingMax(spec[t * bins .. (t + 1) * bins], 1, tmp[t * bins .. (t + 1) * bins], bins, p.nf, ws);
     }
-    for (0..frames) |t| {
-        const lo = t -| p.nt;
-        const hi = @min(frames, t + p.nt + 1);
-        for (0..bins) |f| {
-            var m: f32 = -std.math.inf(f32);
-            for (lo..hi) |u| m = @max(m, tmp[u * bins + f]);
-            mx[t * bins + f] = m;
-        }
+    for (0..bins) |f| {
+        slidingMax(tmp[f..], bins, mx[f..], frames, p.nt, ws);
     }
 
     var gmax: f32 = -std.math.inf(f32);

@@ -211,3 +211,28 @@ export fn sg_matched_ptr() [*]const u32 {
 export fn sg_matched_len() u32 {
     return @intCast(matched.items.len);
 }
+
+var offsets: std.ArrayList(i32) = .empty;
+
+/// Collects (reference frame - query frame) for every posting of `track`
+/// hit by the current hashes: the raw material of the offset histogram.
+/// Returns the count (read from `sg_offsets_ptr`), or -1.
+export fn sg_track_offsets(track: u32) i32 {
+    const i = &(index orelse return -1);
+    const p = &(pipeline orelse return -1);
+    offsets.clearRetainingCapacity();
+    for (p.hashes) |h| {
+        const ps = i.lookup(h.key);
+        if (ps.len > max_postings) continue;
+        for (ps) |v| {
+            if (idx_mod.postingTrack(v) != track) continue;
+            const off = @as(i32, @intCast(idx_mod.postingTime(v))) - @as(i32, @intCast(h.t));
+            offsets.append(allocator, off) catch return -1;
+        }
+    }
+    return @intCast(offsets.items.len);
+}
+
+export fn sg_offsets_ptr() [*]const i32 {
+    return offsets.items.ptr;
+}

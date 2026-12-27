@@ -64,6 +64,8 @@ interface Exports {
   sg_match(): number;
   sg_matched_ptr(): number;
   sg_matched_len(): number;
+  sg_track_offsets(track: number): number;
+  sg_offsets_ptr(): number;
 }
 
 export class SongId {
@@ -221,6 +223,16 @@ export class SongId {
       candidates: i[6] >>> 0,
       matched: i[7] >>> 0,
     };
+  }
+
+  /**
+   * Time offsets (reference frame minus query frame) of every index hit on
+   * `track` for the current hashes. A true match piles up at one offset.
+   */
+  trackOffsets(track: number): Int32Array {
+    const n = this.x.sg_track_offsets(track);
+    if (n < 0) throw new Error("songid: no index or fingerprint");
+    return new Int32Array(this.buffer(), this.x.sg_offsets_ptr(), n).slice();
   }
 
   /** Indices of query hashes that agree with the last match's alignment. */
