@@ -12,11 +12,12 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { SongId, isConfident } from "../web/src/core/songid.ts";
-import { mulberry32 } from "../web/src/core/synth.ts";
+import { SongId, isConfident } from "../src/lib/core/songid.ts";
+import { mulberry32 } from "../src/lib/core/synth.ts";
 import { decodeAudio, mapLimit } from "./lib/audio.ts";
 import { audioPath, eligibleTracks } from "./lib/fma.ts";
 import { degrade } from "./lib/noise.ts";
+import { loadShards, readTracks } from "./lib/index-files.ts";
 
 const { values: args } = parseArgs({
   options: { fma: { type: "string", default: "data/fma" }, limit: { type: "string", default: "100000" } },
@@ -24,9 +25,9 @@ const { values: args } = parseArgs({
 
 const results = JSON.parse(await readFile("study/results.json", "utf8"));
 const rule = { minScore: results.rule.minScore, minRatio: results.rule.minRatio };
-const s = await SongId.load(await readFile("web/public/songid.wasm"));
-s.loadIndex(new Uint8Array(await readFile("web/public/data/index.sgid")));
-const tracks = JSON.parse(await readFile("web/public/data/tracks.json", "utf8")) as { artist: string }[];
+const s = await SongId.load(await readFile("static/songid.wasm"));
+await loadShards(s);
+const tracks = await readTracks();
 const sr = s.sampleRate;
 const { licenceExcluded } = await eligibleTracks(args.fma!);
 const pool = licenceExcluded.filter((t) => existsSync(audioPath(args.fma!, t.id))).slice(0, Number(args.limit));

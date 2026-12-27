@@ -1,16 +1,50 @@
 {
-  "version": "5a5fe71de585333b",
-  "bytes": 15151310,
+  "version": "dd316ff07f6fb334",
   "tracks": 4000,
-  "keys": 1008730,
-  "postings": 4377131,
+  "postings": 1327942,
   "seconds": 119952,
-  "hashesPerSecond": 36.5,
+  "hashesPerSecond": 11.1,
+  "bytes": 4344011,
+  "rawBytes": 5269936,
+  "indexParams": {
+    "maxInWindow": 6,
+    "fanout": 2
+  },
+  "shards": [
+    {
+      "file": "shard-0.c2ab19f81396bc99.sgz",
+      "bytes": 1070879,
+      "rawBytes": 1316782,
+      "tracks": 1000,
+      "sha": "c2ab19f81396bc99"
+    },
+    {
+      "file": "shard-1.8ec14a8a0caa4221.sgz",
+      "bytes": 1087338,
+      "rawBytes": 1318742,
+      "tracks": 1000,
+      "sha": "8ec14a8a0caa4221"
+    },
+    {
+      "file": "shard-2.37b6ba0f17c687fa.sgz",
+      "bytes": 1091044,
+      "rawBytes": 1314826,
+      "tracks": 1000,
+      "sha": "37b6ba0f17c687fa"
+    },
+    {
+      "file": "shard-3.6e7033b5cdfea6cd.sgz",
+      "bytes": 1094750,
+      "rawBytes": 1319586,
+      "tracks": 1000,
+      "sha": "6e7033b5cdfea6cd"
+    }
+  ],
   "params": {
     "sampleRate": 11025,
     "win": 1024,
     "hop": 512
   },
   "source": "Free Music Archive, fma_small subset (Defferrard et al., 2017), Creative Commons and public domain tracks only",
-  "built": "2026-12-27T03:08:09.091Z"
+  "built": "2026-12-27T05:01:31.240Z"
 }

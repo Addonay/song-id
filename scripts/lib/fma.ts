@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { readCsv } from "./csv.ts";
 import { classifyLicence, type Licence } from "./licenses.ts";
-import { mulberry32 } from "../../web/src/core/synth.ts";
+import { mulberry32 } from "../../src/lib/core/synth.ts";
 
 export interface FmaTrack {
   id: number;

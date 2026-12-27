@@ -11,13 +11,14 @@
 //      candidates and only the first of each duplicate group is kept;
 //   4. index the first --tracks tracks and hold out the next --holdout as
 //      audio the index has never seen (for the false-positive study).
-// Writes web/public/data/{index.sgid,tracks.json,manifest.json} and
+// Writes static/data/{index.sgid,tracks.json,manifest.json} and
 // data/{holdout.json,duplicates.json,build-report.json}.
 
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import { parseArgs } from "node:util";
-import { SongId } from "../web/src/core/songid.ts";
+import { SongId } from "../src/lib/core/songid.ts";
 import { mapLimit } from "./lib/audio.ts";
 import { eligibleTracks, shuffled, type FmaTrack } from "./lib/fma.ts";
 import { loadPcm } from "./lib/pcm.ts";
@@ -25,16 +26,21 @@ import { loadPcm } from "./lib/pcm.ts";
 const { values: args } = parseArgs({
   options: {
     fma: { type: "string", default: "data/fma" },
-    out: { type: "string", default: "web/public/data" },
+    out: { type: "string", default: "static/data" },
     tracks: { type: "string", default: "4000" },
     holdout: { type: "string", default: "500" },
     seed: { type: "string", default: "2003" },
+    shards: { type: "string", default: "4" },
+    // Index-side density; queries use the denser defaults built into the
+    // WASM module (asymmetric fingerprinting, see STUDY.md).
+    "index-peaks": { type: "string", default: "8" },
+    "index-fanout": { type: "string", default: "3" },
   },
 });
 const nTracks = Number(args.tracks);
 const nHoldout = Number(args.holdout);
 
-const wasm = await readFile(new URL("../web/public/songid.wasm", import.meta.url));
+const wasm = await readFile(new URL("../static/songid.wasm", import.meta.url));
 const s = await SongId.load(wasm);
 const sr = s.sampleRate;
 
@@ -64,6 +70,9 @@ process.stdout.write("\n");
 
 // Pass 1: index the candidates (in chunks, since an index holds at most
 // 4,096 tracks) and match a 10 s excerpt of every candidate against each.
+// Duplicate detection uses a fixed, symmetric setting so its thresholds
+// keep their meaning whatever the shipped density is.
+s.setFingerprintParams({ maxInWindow: 10, fanout: 4 });
 const parent = candidates.map((_, i) => i);
 const find = (i: number): number => (parent[i] === i ? i : (parent[i] = find(parent[i])));
 const dupPairs: { a: number; b: number; score: number; self: number }[] = [];
@@ -114,43 +123,64 @@ candidates.forEach((_, i) => {
 const dupGroups = [...groups.values()].filter((g) => g.length > 1).map((g) => g.map((i) => candidates[i].id));
 console.log(`${dupPairs.length} duplicate pairs, ${isDuplicate.filter(Boolean).length} tracks dropped as duplicates`);
 
-// Pass 2: the final index.
+// Pass 2: the final index, in shards of consecutive track numbers so the
+// page can search the first shard while the rest downloads.
 const usable = candidates.map((t, i) => ({ t, i })).filter(({ i }) => pcms[i] && !isDuplicate[i]);
 const chosen = usable.slice(0, nTracks);
 const holdout = usable.slice(nTracks, nTracks + nHoldout).map(({ t }) => t.id);
 if (chosen.length < nTracks || holdout.length < nHoldout) console.warn(`short of tracks: ${chosen.length} indexed, ${holdout.length} held out`);
-s.builderReset();
+const indexParams = { maxInWindow: Number(args["index-peaks"]), fanout: Number(args["index-fanout"]) };
+s.setFingerprintParams(indexParams);
+const nShards = Number(args.shards);
+const perShard = Math.ceil(chosen.length / nShards);
 let totalHashes = 0;
 let totalSeconds = 0;
-const indexed: FmaTrack[] = [];
-for (const { t, i } of chosen) {
-  const pcm = pcms[i]!;
-  s.fingerprint(pcm, 1);
-  totalHashes += s.builderAdd(indexed.length);
-  totalSeconds += pcm.length / sr;
-  indexed.push(t);
-}
-const bytes = s.builderFinish();
-const stats = s.indexStats();
-
+let totalRaw = 0;
+let totalGz = 0;
+let totalPostings = 0;
+const shardInfo = [];
 await mkdir(args.out!, { recursive: true });
 await mkdir("data", { recursive: true });
-const sha = createHash("sha256").update(bytes).digest("hex").slice(0, 16);
-await writeFile(`${args.out}/index.sgid`, bytes);
+for (let k = 0; k < nShards; k++) {
+  const part = chosen.slice(k * perShard, (k + 1) * perShard);
+  if (part.length === 0) break;
+  s.builderReset();
+  part.forEach(({ i }, j) => {
+    const pcm = pcms[i]!;
+    s.fingerprint(pcm, 1);
+    totalHashes += s.builderAdd(k * perShard + j);
+    totalSeconds += pcm.length / sr;
+  });
+  const raw = s.builderFinish();
+  totalPostings += s.indexStats().postings;
+  const gz = gzipSync(raw, { level: 9 });
+  const sha = createHash("sha256").update(raw).digest("hex").slice(0, 16);
+  const file = `shard-${k}.${sha}.sgz`;
+  await writeFile(`${args.out}/${file}`, gz);
+  shardInfo.push({ file, bytes: gz.byteLength, rawBytes: raw.byteLength, tracks: part.length, sha });
+  totalRaw += raw.byteLength;
+  totalGz += gz.byteLength;
+}
+const indexed: FmaTrack[] = chosen.map(({ t }) => t);
+const version = createHash("sha256").update(shardInfo.map((x) => x.sha).join()).digest("hex").slice(0, 16);
+
+// Compact track list: a licence table plus one row per track.
+const licences = [...new Map(indexed.map((t) => [t.licence.code, t.licence])).values()];
+const licIndex = new Map(licences.map((l, i) => [l.code, i]));
 await writeFile(
   `${args.out}/tracks.json`,
-  JSON.stringify(
-    indexed.map((t) => ({ id: t.id, title: t.title, artist: t.artist, album: t.album, genre: t.genre, licence: t.licence.code, licenceUrl: t.licence.url })),
-  ),
+  JSON.stringify({ licences, tracks: indexed.map((t) => [t.id, t.title, t.artist, t.genre, licIndex.get(t.licence.code)]) }),
 );
 const manifest = {
-  version: sha,
-  bytes: bytes.byteLength,
-  tracks: stats.tracks,
-  keys: stats.keys,
-  postings: stats.postings,
+  version,
+  tracks: indexed.length,
+  postings: totalPostings,
   seconds: Math.round(totalSeconds),
   hashesPerSecond: +(totalHashes / totalSeconds).toFixed(1),
+  bytes: totalGz,
+  rawBytes: totalRaw,
+  indexParams,
+  shards: shardInfo,
   params: { sampleRate: s.sampleRate, win: s.win, hop: s.hop },
   source: "Free Music Archive, fma_small subset (Defferrard et al., 2017), Creative Commons and public domain tracks only",
   built: new Date().toISOString(),

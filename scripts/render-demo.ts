@@ -7,10 +7,11 @@
 import { readFile, mkdir } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { parseArgs } from "node:util";
-import { SongId, isConfident } from "../web/src/core/songid.ts";
+import { SongId, isConfident } from "../src/lib/core/songid.ts";
 import { decodeAudio } from "./lib/audio.ts";
 import { audioPath } from "./lib/fma.ts";
 import { degrade } from "./lib/noise.ts";
+import { loadShards, readTracks } from "./lib/index-files.ts";
 
 const { values: args } = parseArgs({
   options: {
@@ -23,9 +24,9 @@ const { values: args } = parseArgs({
   },
 });
 
-const s = await SongId.load(await readFile("web/public/songid.wasm"));
-s.loadIndex(new Uint8Array(await readFile("web/public/data/index.sgid")));
-const tracks = JSON.parse(await readFile("web/public/data/tracks.json", "utf8"));
+const s = await SongId.load(await readFile("static/songid.wasm"));
+await loadShards(s);
+const tracks = await readTracks();
 const info = tracks[Number(args.track)];
 const sr = s.sampleRate;
 const full = await decodeAudio(audioPath(args.fma!, info.id), sr);

@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { SongId, isConfident } from "../web/src/core/songid.ts";
-import { synthSong, addNoise, whiteNoise, pinkNoise } from "../web/src/core/synth.ts";
+import { SongId, isConfident } from "../src/lib/core/songid.ts";
+import { synthSong, addNoise, whiteNoise, pinkNoise } from "../src/lib/core/synth.ts";
 
-const wasm = await readFile(new URL("../web/public/songid.wasm", import.meta.url));
+const wasm = await readFile(new URL("../static/songid.wasm", import.meta.url));
 
 test("analysis parameters", async () => {
   const s = await SongId.load(wasm);

@@ -10,13 +10,14 @@
 
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { parseArgs } from "node:util";
-import { SongId, type MatchResult } from "../web/src/core/songid.ts";
-import { mulberry32 } from "../web/src/core/synth.ts";
+import { SongId, type MatchResult } from "../src/lib/core/songid.ts";
+import { mulberry32 } from "../src/lib/core/synth.ts";
 import { decodeAudio, mapLimit } from "./lib/audio.ts";
 import { audioPath, eligibleTracks } from "./lib/fma.ts";
 import { loadPcm } from "./lib/pcm.ts";
 import { degrade, type Condition } from "./lib/noise.ts";
 import { lineChart } from "./lib/svg.ts";
+import { loadShards, readManifest, readTracks } from "./lib/index-files.ts";
 
 const { values: args } = parseArgs({
   options: {
@@ -27,13 +28,12 @@ const { values: args } = parseArgs({
   },
 });
 
-const wasm = await readFile(new URL("../web/public/songid.wasm", import.meta.url));
+const wasm = await readFile(new URL("../static/songid.wasm", import.meta.url));
 const s = await SongId.load(wasm);
-const indexBytes = new Uint8Array(await readFile("web/public/data/index.sgid"));
-s.loadIndex(indexBytes);
-const tracks = JSON.parse(await readFile("web/public/data/tracks.json", "utf8")) as { id: number; artist: string; title: string }[];
+await loadShards(s);
+const tracks = await readTracks();
 const holdout = JSON.parse(await readFile("data/holdout.json", "utf8")) as number[];
-const manifest = JSON.parse(await readFile("web/public/data/manifest.json", "utf8"));
+const manifest = await readManifest();
 const sr = s.sampleRate;
 const rand = mulberry32(Number(args.seed));
 

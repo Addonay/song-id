@@ -1,6 +1,6 @@
 # Demo samples
 
-Each file in `web/public/samples/` is a 12-second excerpt, starting 9 s into the Free Music Archive clip, downmixed to mono and re-encoded at 64 kbit/s. The excerpts are shared under the licence of the original track.
+Each file in `static/samples/` is a 12-second excerpt, starting 9 s into the Free Music Archive clip, downmixed to mono and re-encoded at 64 kbit/s. The excerpts are shared under the licence of the original track.
 
 | File | Track | Artist | Genre | Licence |
 | --- | --- | --- | --- | --- |

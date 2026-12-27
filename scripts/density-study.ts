@@ -10,12 +10,13 @@
 
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { parseArgs } from "node:util";
-import { SongId } from "../web/src/core/songid.ts";
-import { mulberry32 } from "../web/src/core/synth.ts";
+import { SongId } from "../src/lib/core/songid.ts";
+import { mulberry32 } from "../src/lib/core/synth.ts";
 import { mapLimit } from "./lib/audio.ts";
 import { loadPcm } from "./lib/pcm.ts";
 import { degrade } from "./lib/noise.ts";
 import { eligibleTracks } from "./lib/fma.ts";
+import { readTracks } from "./lib/index-files.ts";
 
 const { values: args } = parseArgs({
   options: {
@@ -34,8 +35,8 @@ const SETTINGS = [
   { maxInWindow: 18, fanout: 6 },
 ];
 
-const wasm = await readFile(new URL("../web/public/songid.wasm", import.meta.url));
-const indexedTracks = JSON.parse(await readFile("web/public/data/tracks.json", "utf8")) as { id: number; artist: string }[];
+const wasm = await readFile(new URL("../static/songid.wasm", import.meta.url));
+const indexedTracks = await readTracks();
 const indexed = indexedTracks.map((t) => t.id);
 const artistOf = new Map((await eligibleTracks(args.fma!)).eligible.map((t) => [t.id, t.artist.toLowerCase().trim()]));
 const holdout = JSON.parse(await readFile("data/holdout.json", "utf8")) as number[];

@@ -1,5 +1,5 @@
 // Degradations for the study.
-import { addNoise, pinkNoise, whiteNoise } from "../../web/src/core/synth.ts";
+import { addNoise, pinkNoise, whiteNoise } from "../../src/lib/core/synth.ts";
 
 export type Condition = "white" | "pink" | "phone";
 
