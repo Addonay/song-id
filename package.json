@@ -1,8 +1,8 @@
 {
-  "name": "song-id",
+  "name": "humm",
   "version": "0.1.0",
   "private": true,
-  "description": "Song recognition from scratch in the browser: peak-pair audio fingerprints with the FFT and matcher in Zig compiled to WebAssembly.",
+  "description": "humm: song recognition from scratch in the browser, with peak-pair audio fingerprints and the matcher in Zig compiled to WebAssembly.",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -10,18 +10,24 @@
   },
   "scripts": {
     "build:wasm": "zig build",
-    "dev": "vite web",
-    "build": "zig build && vite build web",
-    "preview": "vite preview web",
-    "typecheck": "tsc --noEmit",
+    "dev": "vite dev",
+    "build": "zig build && vite build",
+    "preview": "vite preview",
+    "typecheck": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
     "test": "node --test 'test/**/*.test.ts'",
     "test:zig": "zig build test --summary all",
     "index:fma": "node scripts/build-fma-index.ts",
     "study": "node scripts/study.ts",
-    "build:web": "vite build web"
+    "build:web": "vite build",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json"
   },
   "devDependencies": {
+    "@sveltejs/adapter-static": "^3.0.11",
+    "@sveltejs/kit": "^2.70.4",
+    "@sveltejs/vite-plugin-svelte": "^6.2.4",
     "@types/node": "^22.20.8",
+    "svelte": "^5.63.0",
+    "svelte-check": "^4.8.2",
     "typescript": "^5.9.3",
     "vite": "^7.3.8"
   }

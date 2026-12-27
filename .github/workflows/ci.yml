@@ -30,10 +30,10 @@ jobs:
       - name: Build songid.wasm and check the committed copy is current
         run: |
           zig build
-          git diff --exit-code --stat web/public/songid.wasm
-      - name: Type check
+          git diff --exit-code --stat static/songid.wasm
+      - name: Type check (TypeScript and Svelte)
         run: npm run typecheck
       - name: Node tests (WASM end to end)
         run: npm test
       - name: Build the site
-        run: npx vite build web
+        run: npm run build:web

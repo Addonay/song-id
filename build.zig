@@ -20,7 +20,7 @@ pub fn build(b: *std.Build) void {
     });
     wasm.entry = .disabled;
     wasm.rdynamic = true;
-    const install_wasm = b.addInstallArtifact(wasm, .{ .dest_dir = .{ .override = .{ .custom = "../web/public" } } });
+    const install_wasm = b.addInstallArtifact(wasm, .{ .dest_dir = .{ .override = .{ .custom = "../static" } } });
     b.getInstallStep().dependOn(&install_wasm.step);
 
     // Native unit tests for the core.

@@ -24,7 +24,7 @@ const LUT = (() => {
   return lut;
 })();
 
-export const ACCENT = "#5eead4";
+export const ACCENT = "#3352ff";
 
 function fit(canvas: HTMLCanvasElement): { w: number; h: number; ctx: CanvasRenderingContext2D; dpr: number } {
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -91,7 +91,7 @@ export function drawSpectrogram(canvas: HTMLCanvasElement, spec: Spectrogram, o:
   // Matched anchor-target pairs.
   const matchedPeaks = new Set<number>();
   if (o.hashes && o.matched && o.matched.length) {
-    ctx.strokeStyle = ACCENT;
+    ctx.strokeStyle = "#8fa2ff";
     ctx.lineWidth = 1.25 * dpr;
     ctx.globalAlpha = 0.85;
     ctx.beginPath();
@@ -116,7 +116,7 @@ export function drawSpectrogram(canvas: HTMLCanvasElement, spec: Spectrogram, o:
     const p = o.peaks[i];
     if (p.f >= bins) continue;
     const hit = matchedPeaks.has(i);
-    ctx.fillStyle = hit ? ACCENT : "rgba(255,255,255,0.75)";
+    ctx.fillStyle = hit ? "#a9b8ff" : "rgba(255,255,255,0.7)";
     ctx.beginPath();
     ctx.arc(x(p.t), y(p.f), hit ? r * 1.6 : r, 0, Math.PI * 2);
     ctx.fill();
@@ -167,10 +167,10 @@ export function drawHistogram(
       ctx.fillRect(padL + i * bw, 8 * dpr + ph - bh, Math.max(1, bw - 0.5), bh);
     }
   };
-  if (cs) bar(cs, "rgba(160,160,190,0.65)");
+  if (cs) bar(cs, "rgba(140,150,180,0.55)");
   bar(cb, ACCENT);
 
-  ctx.fillStyle = "#9ca3af";
+  ctx.fillStyle = "#646a7e";
   ctx.font = `${11 * dpr}px ui-sans-serif, system-ui, sans-serif`;
   ctx.textAlign = "right";
   ctx.fillText(String(max), padL - 6 * dpr, 16 * dpr);

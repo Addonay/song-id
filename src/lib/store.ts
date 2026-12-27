@@ -1,38 +1,38 @@
-// Downloads the index once and keeps it in IndexedDB.
+// Downloads the index shards in the background and keeps them in IndexedDB.
 
 export interface TrackInfo {
-  id: number;
+  id: number; // Free Music Archive track id
   title: string;
   artist: string;
-  album: string;
   genre: string;
   licence: string;
   licenceUrl: string;
 }
 
+export interface ShardInfo {
+  file: string;
+  /** Size of the file as served (gzip). */
+  bytes: number;
+  /** Size once decompressed. */
+  rawBytes: number;
+  tracks: number;
+  sha: string;
+}
+
 export interface Manifest {
   version: string;
-  bytes: number;
   tracks: number;
-  keys: number;
   postings: number;
   seconds: number;
   hashesPerSecond: number;
+  bytes: number;
+  shards: ShardInfo[];
   params: { sampleRate: number; win: number; hop: number };
-  source: string;
   built: string;
 }
 
-interface Stored {
-  version: string;
-  index: ArrayBuffer;
-  tracks: TrackInfo[];
-  manifest: Manifest;
-}
-
-const DB = "song-id";
+const DB = "humm";
 const STORE = "files";
-const KEY = "index";
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -43,92 +43,166 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
-async function get(): Promise<Stored | undefined> {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
-    const req = db.transaction(STORE, "readonly").objectStore(STORE).get(KEY);
-    req.onsuccess = () => resolve(req.result as Stored | undefined);
-    req.onerror = () => reject(req.error);
-  });
+async function idbGet<T>(key: string): Promise<T | undefined> {
+  try {
+    const db = await openDb();
+    return await new Promise((resolve, reject) => {
+      const req = db.transaction(STORE, "readonly").objectStore(STORE).get(key);
+      req.onsuccess = () => resolve(req.result as T | undefined);
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    return undefined; // private mode or storage disabled
+  }
 }
 
-async function put(value: Stored): Promise<void> {
-  const db = await openDb();
-  return new Promise((resolve, reject) => {
+async function idbPut(key: string, value: unknown): Promise<void> {
+  try {
+    const db = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).put(value, key);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    // Storage full or unavailable: carry on without caching.
+  }
+}
+
+interface CompactTracks {
+  licences: { code: string; url: string }[];
+  tracks: [number, string, string, string, number][];
+}
+
+function parseTracks(c: CompactTracks): TrackInfo[] {
+  return c.tracks.map(([id, title, artist, genre, l]) => ({
+    id,
+    title,
+    artist,
+    genre,
+    licence: c.licences[l].code,
+    licenceUrl: c.licences[l].url,
+  }));
+}
+
+async function pruneShards(keep: Set<string>): Promise<void> {
+  try {
+    const db = await openDb();
     const tx = db.transaction(STORE, "readwrite");
-    tx.objectStore(STORE).put(value, KEY);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
+    const store = tx.objectStore(STORE);
+    const req = store.getAllKeys();
+    req.onsuccess = () => {
+      for (const k of req.result) if (typeof k === "string" && k.startsWith("shard:") && !keep.has(k)) store.delete(k);
+    };
+  } catch {
+    // Nothing to prune.
+  }
 }
 
-export async function clearCache(): Promise<void> {
-  const db = await openDb();
-  await new Promise<void>((resolve, reject) => {
-    const tx = db.transaction(STORE, "readwrite");
-    tx.objectStore(STORE).delete(KEY);
-    tx.oncomplete = () => resolve();
-    tx.onerror = () => reject(tx.error);
-  });
+async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
+  // The host may already have removed our gzip layer; check the magic bytes.
+  if (bytes[0] !== 0x1f || bytes[1] !== 0x8b) return bytes;
+  const stream = new Blob([bytes as BlobPart]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
-async function download(url: string, total: number, onProgress: (loaded: number, total: number) => void): Promise<ArrayBuffer> {
+async function download(url: string, onBytes: (n: number) => void): Promise<Uint8Array> {
   const res = await fetch(url);
   if (!res.ok || !res.body) throw new Error(`could not download ${url} (${res.status})`);
   const reader = res.body.getReader();
   const chunks: Uint8Array[] = [];
-  let loaded = 0;
+  let total = 0;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
     chunks.push(value);
-    loaded += value.byteLength;
-    onProgress(loaded, Math.max(total, loaded));
+    total += value.byteLength;
+    onBytes(value.byteLength);
   }
-  const out = new Uint8Array(loaded);
+  const out = new Uint8Array(total);
   let o = 0;
   for (const c of chunks) {
     out.set(c, o);
     o += c.byteLength;
   }
-  return out.buffer;
+  return out;
 }
 
-export interface LoadedIndex {
-  index: Uint8Array;
-  tracks: TrackInfo[];
-  manifest: Manifest;
+export interface Progress {
+  loadedBytes: number;
+  totalBytes: number;
+  shardsReady: number;
+  shardCount: number;
+  tracksReady: number;
   fromCache: boolean;
 }
 
-/** Returns the index, from IndexedDB when it is current, else from the network. */
-export async function loadIndex(base: string, onProgress: (loaded: number, total: number) => void): Promise<LoadedIndex> {
-  let cached: Stored | undefined;
-  try {
-    cached = await get();
-  } catch {
-    cached = undefined; // private mode or IndexedDB disabled
-  }
+/**
+ * Fetches the manifest and track list, then each shard in order, from
+ * IndexedDB when cached or else from the network. `onShard` receives each
+ * decompressed shard as soon as it is ready, so search can start with the
+ * first one.
+ */
+export async function loadIndex(
+  base: string,
+  onManifest: (m: Manifest, tracks: TrackInfo[]) => void,
+  onShard: (bytes: Uint8Array, shard: ShardInfo) => void,
+  onProgress: (p: Progress) => void,
+): Promise<Manifest> {
   let manifest: Manifest;
+  let tracks: TrackInfo[];
   try {
-    const res = await fetch(`${base}data/manifest.json`, { cache: "no-cache" });
+    const res = await fetch(`${base}/data/manifest.json`, { cache: "no-cache" });
     if (!res.ok) throw new Error(`manifest ${res.status}`);
     manifest = (await res.json()) as Manifest;
+    const cachedTracks = await idbGet<{ version: string; tracks: TrackInfo[] }>("tracks");
+    if (cachedTracks?.version === manifest.version) tracks = cachedTracks.tracks;
+    else {
+      tracks = parseTracks(await (await fetch(`${base}/data/tracks.json?v=${manifest.version}`)).json());
+      void idbPut("tracks", { version: manifest.version, tracks });
+    }
+    void idbPut("manifest", manifest);
   } catch (e) {
-    if (cached) return { index: new Uint8Array(cached.index), tracks: cached.tracks, manifest: cached.manifest, fromCache: true };
-    throw e;
+    // Offline: fall back to whatever is cached.
+    const m = await idbGet<Manifest>("manifest");
+    const t = await idbGet<{ version: string; tracks: TrackInfo[] }>("tracks");
+    if (!m || !t || t.version !== m.version) throw e;
+    manifest = m;
+    tracks = t.tracks;
   }
-  if (cached && cached.version === manifest.version) {
-    return { index: new Uint8Array(cached.index), tracks: cached.tracks, manifest, fromCache: true };
+  onManifest(manifest, tracks);
+
+  const p: Progress = {
+    loadedBytes: 0,
+    totalBytes: manifest.shards.reduce((a, s) => a + s.bytes, 0),
+    shardsReady: 0,
+    shardCount: manifest.shards.length,
+    tracksReady: 0,
+    fromCache: true,
+  };
+  onProgress({ ...p });
+  for (const shard of manifest.shards) {
+    const key = `shard:${shard.sha}`;
+    let raw = await idbGet<Uint8Array>(key);
+    if (!raw) {
+      p.fromCache = false;
+      const gz = await download(`${base}/data/${shard.file}`, (n) => {
+        p.loadedBytes += n;
+        onProgress({ ...p });
+      });
+      raw = await gunzip(gz);
+      void idbPut(key, raw);
+    } else {
+      p.loadedBytes += shard.bytes;
+    }
+    onShard(raw, shard);
+    p.shardsReady++;
+    p.tracksReady += shard.tracks;
+    onProgress({ ...p });
+    // Give the page a frame between shards.
+    await new Promise((r) => setTimeout(r, 0));
   }
-  const [index, tracks] = await Promise.all([
-    download(`${base}data/index.sgid?v=${manifest.version}`, manifest.bytes, onProgress),
-    fetch(`${base}data/tracks.json?v=${manifest.version}`).then((r) => r.json() as Promise<TrackInfo[]>),
-  ]);
-  try {
-    await put({ version: manifest.version, index, tracks, manifest });
-  } catch {
-    // Storage full or unavailable: carry on without caching.
-  }
-  return { index: new Uint8Array(index), tracks, manifest, fromCache: false };
+  void pruneShards(new Set(manifest.shards.map((x) => `shard:${x.sha}`)));
+  return manifest;
 }
