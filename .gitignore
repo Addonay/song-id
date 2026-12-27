@@ -1,0 +1,7 @@
+node_modules/
+.zig-cache/
+zig-out/
+web/dist/
+data/
+*.log
+.DS_Store
