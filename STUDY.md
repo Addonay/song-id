@@ -130,7 +130,7 @@ So the out-of-sample false-positive rate on unrelated audio is 1 in 8,987 (0.011
 
 Fingerprinting plus matching, four passes, median in Node 22 on one core of the build machine: **15 ms** for 3 s, **26 ms** for 5 s, **51 ms** for 10 s of audio (95th percentile 29 ms for 5 s). The dense query makes fingerprinting slightly slower than before; the smaller index makes lookups faster, and the two roughly cancel. Building the whole index (4,000 fingerprints) takes about three minutes; decoding the MP3s takes longer than fingerprinting them.
 
-Loading the four shards into WebAssembly memory takes about 80 ms in Node. In the browser, searching works as soon as the first shard is in. On the live site, a sample clip at 5 dB is found in about 70 ms.
+Loading the four shards into WebAssembly memory takes about 80 ms in Node. In the browser, searching works as soon as the first shard is in. On the live site, a 5-second sample clip at 5 dB is found in 70 to 100 ms in a cloud browser.
 
 ## What this study doesn't cover
 
