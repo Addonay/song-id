@@ -38,10 +38,10 @@ pub const Params = struct {
     /// within `density_window` frames on either side are more prominent.
     /// Unlike fixed blocks, this does not depend on where a clip starts.
     density_window: u32 = 11,
-    max_in_window: u32 = 14,
+    max_in_window: u32 = 10,
     /// Pairing: each anchor pairs with up to `fanout` later peaks with
     /// dt in [dt_min, dt_max] frames and |df| <= df_max bins.
-    fanout: u32 = 5,
+    fanout: u32 = 4,
     dt_min: u32 = 1,
     dt_max: u32 = 63,
     df_max: u32 = 96,

@@ -77,8 +77,8 @@
         <h2>How it works</h2>
         <ol>
           <li><strong>Spectrogram.</strong> Audio is resampled to 11,025 Hz and cut into 93 ms Hann windows every 46 ms. A real FFT (n real samples through an n/2 complex FFT) gives the power in 512 frequency bins.</li>
-          <li><strong>Constellation.</strong> A point is kept if it is the loudest in its neighbourhood (±130 Hz, ±230 ms), stands 6 dB above its frame, and is among the 14 most prominent within ±0.5 s. What survives is a sparse map of peaks that noise and EQ rarely move.</li>
-          <li><strong>Hashes.</strong> Each peak is paired with up to five later peaks within 2.9 s. A pair becomes a 24-bit hash from both frequencies and the time between them, stored with the anchor's time. This is the scheme from Avery Wang's 2003 Shazam paper.</li>
+          <li><strong>Constellation.</strong> A point is kept if it is the loudest in its neighbourhood (±130 Hz, ±230 ms), stands 6 dB above its frame, and is among the 10 most prominent within ±0.5 s. What survives is a sparse map of peaks that noise and EQ rarely move.</li>
+          <li><strong>Hashes.</strong> Each peak is paired with up to four later peaks within 2.9 s. A pair becomes a 24-bit hash from both frequencies and the time between them, stored with the anchor's time. This is the scheme from Avery Wang's 2003 Shazam paper.</li>
           <li><strong>Search.</strong> The index maps each hash to the tracks and times where it occurs. For every hit, the matcher computes track time minus clip time. Random hits spread out; a true match piles up at one offset. The tallest pile wins.</li>
         </ol>
         <p id="index-facts" class="caption"></p>
