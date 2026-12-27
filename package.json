@@ -17,7 +17,8 @@
     "test": "node --test 'test/**/*.test.ts'",
     "test:zig": "zig build test --summary all",
     "index:fma": "node scripts/build-fma-index.ts",
-    "study": "node scripts/study.ts"
+    "study": "node scripts/study.ts",
+    "build:web": "vite build web"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
